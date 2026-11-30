@@ -115,6 +115,41 @@ STANCE_LEGEND_LABELS = {
 }
 STANCE_CHART_COLORS = dict(zip(STANCE_LEGEND_LABELS.values(), px.colors.qualitative.Plotly))
 
+VALENCE_DEFINITION = (
+    'How negative or positive the emotional tone is. Scores range from −1 (very negative) '
+    'through 0 (neutral or analytical) to +1 (very positive).'
+)
+AROUSAL_DEFINITION = (
+    'How intense or urgent the emotion is. Scores range from 0 (calm or low intensity) '
+    'to 1 (high intensity or strong urgency).'
+)
+STAKEHOLDER_DEFINITION = (
+    'Whose perspective the entry represents. The five groups are Teachers/Educators, '
+    'Parents, Students, School Administration, and General Public.'
+)
+
+PLATFORM_GROUPS = {
+    'EdSurge': 'EdSurge & EdWeek',
+    'EdWeek': 'EdSurge & EdWeek',
+    'YouTube': 'YouTube broadcasts & comments',
+    'YouTube Comments': 'YouTube broadcasts & comments',
+}
+
+GOVERNANCE_PILLARS = {
+    'District guardrails': (
+        'Review vendor contracts for student privacy and data use, clarify when families can opt in, '
+        'and involve educators in decisions that affect their work.'
+    ),
+    'Classroom scaffolding': (
+        'Use AI tutors that ask questions or give hints, support multilingual learners, and teach students '
+        'to check AI outputs for errors and bias. Set clear, age-appropriate limits and disclosure rules.'
+    ),
+    'Authentic assessment': (
+        'Use oral explanations, in-class writing, whiteboard problem solving, or draft portfolios to see how '
+        'students reason. Keep educators responsible for grading decisions.'
+    ),
+}
+
 
 def show_chart(figure):
     figure.update_layout(
@@ -126,6 +161,93 @@ def show_chart(figure):
         use_container_width=True,
         config={'responsive': True, 'scrollZoom': False, 'displayModeBar': False},
     )
+
+
+def show_storytelling_charts(entries):
+    summary = (
+        entries.assign(positive=entries['valence'].gt(0).where(entries['valence'].notna()))
+        .groupby('macro_stance', dropna=False)
+        .agg(entries=('master_id', 'size'), mean_valence=('valence', 'mean'),
+             mean_arousal=('arousal', 'mean'), positive_share=('positive', 'mean'))
+        .reset_index()
+    )
+    summary['share'] = summary['entries'] / len(entries)
+    summary['stance'] = summary['macro_stance'].replace(STANCE_LEGEND_LABELS).fillna('Unspecified')
+    summary['macro_stance'] = summary['macro_stance'].fillna('Unspecified')
+    summary['tone'] = summary['mean_valence'].map(
+        lambda value: 'Negative' if value < 0 else 'Positive' if value > 0 else 'Neutral'
+    )
+    labels = {
+        'macro_stance': 'Macro stance', 'mean_valence': 'Mean valence',
+        'mean_arousal': 'Mean arousal', 'entries': 'Matching entries',
+        'share': 'Share of matching entries', 'positive_share': 'Entries with positive valence',
+    }
+    st.caption('Values update with the sidebar filters. The sentiment and intensity charts use the dataset’s macro stance labels.')
+    sentiment, intensity = st.columns(2)
+    with sentiment:
+        st.subheader('Emotional tone by macro stance')
+        st.caption('Bars show the average valence. Negative values fall left of zero and positive values fall right.')
+        scored = summary.dropna(subset=['mean_valence']).sort_values('mean_valence')
+        chart = px.bar(
+            scored, x='mean_valence', y='stance', color='tone', orientation='h',
+            height=max(340, 36 * len(scored) + 110),
+            color_discrete_map={'Negative': '#B83236', 'Positive': '#23754E', 'Neutral': '#667085'},
+            hover_name='macro_stance',
+            hover_data={'tone': False, 'stance': False, 'mean_valence': ':+.2f',
+                        'entries': True, 'positive_share': ':.0%'},
+            labels=labels,
+        )
+        chart.update_layout(showlegend=False)
+        chart.update_xaxes(zeroline=True, zerolinewidth=2, zerolinecolor='#667085', nticks=5)
+        chart.update_yaxes(title_text=None, categoryorder='array', categoryarray=scored['stance'].tolist())
+        show_chart(chart)
+    with intensity:
+        st.subheader('Discussion volume and emotional intensity')
+        st.caption('Larger bubbles represent more entries. Higher bubbles show greater average emotional intensity.')
+        chart = px.scatter(
+            summary.dropna(subset=['mean_arousal']), x='share', y='mean_arousal', size='entries',
+            color='stance', color_discrete_map=STANCE_CHART_COLORS, size_max=44, height=460,
+            hover_name='macro_stance',
+            hover_data={'stance': False, 'share': ':.1%', 'mean_arousal': ':.2f',
+                        'mean_valence': ':+.2f', 'entries': True},
+            labels=labels,
+        )
+        chart.update_xaxes(tickformat='.0%', nticks=5)
+        chart.update_yaxes(tickformat='.2f')
+        show_chart(chart)
+
+    st.subheader('Where the evidence comes from')
+    st.caption('Larger tiles represent more matching entries. Select a tile to focus on that source.')
+    platforms = (
+        entries['platform'].fillna('Unspecified').replace(PLATFORM_GROUPS)
+        .value_counts().rename_axis('platform').reset_index(name='entries')
+    )
+    chart = px.treemap(
+        platforms, path=[px.Constant('All matching entries'), 'platform'], values='entries',
+        color='platform', color_discrete_sequence=px.colors.qualitative.Plotly, height=400,
+    )
+    chart.update_traces(
+        textinfo='label+value+percent root',
+        hovertemplate='<b>%{label}</b><br>%{value:,} entries<br>%{percentRoot:.1%} of matching entries<extra></extra>',
+    )
+    show_chart(chart)
+
+
+def show_governance_roadmap():
+    st.subheader('Three-pillar district governance roadmap')
+    st.caption('A proposed framework from the storytelling layout. Choose a pillar to explore examples.')
+    pillar = st.selectbox('Governance pillar', list(GOVERNANCE_PILLARS))
+    st.write(GOVERNANCE_PILLARS[pillar])
+    with st.expander('Due process across all three pillars'):
+        st.write(
+            'Give students a chance to respond to misconduct allegations. Review independent evidence such '
+            'as drafts or version history before making a disciplinary decision.'
+        )
+    with st.expander('Policy pitfalls to address'):
+        st.write(
+            'The roadmap recommends avoiding blanket bans and publishing clear district rules so '
+            'expectations and enforcement are consistent across classrooms.'
+        )
 
 
 def figure_pdf(figure):
@@ -188,7 +310,10 @@ def load_data():
 
 df = load_data()
 st.sidebar.header('Filter entries')
-selected_groups = st.sidebar.multiselect('Stakeholder group', sorted(df['stakeholder_group'].dropna().unique()), default=sorted(df['stakeholder_group'].dropna().unique()))
+stakeholder_groups = sorted(df['stakeholder_group'].dropna().unique())
+selected_groups = st.sidebar.multiselect(
+    'Stakeholder group', stakeholder_groups, default=stakeholder_groups, help=STAKEHOLDER_DEFINITION,
+)
 selected_aspects = st.sidebar.multiselect('Policy aspect', sorted(df['policy_aspect'].dropna().unique()))
 selected_stances = st.sidebar.multiselect(
     'Macro stance', sorted(df['macro_stance'].dropna().unique()),
@@ -203,16 +328,23 @@ if selected_stances:
 if search:
     f = f[f['summary_or_quote'].fillna('').str.contains(search, case=False, regex=False)]
 
+if not f.empty:
+    n1, n2, n3 = st.columns(3)
+    n1.metric('Matching entries', f'{len(f):,}')
+    n2.metric('Mean valence', f'{f.valence.mean():.2f}', help=f'{VALENCE_DEFINITION} Mean is the average across matching entries.')
+    n3.metric('Mean arousal', f'{f.arousal.mean():.2f}', help=f'{AROUSAL_DEFINITION} Mean is the average across matching entries.')
+
+overview, evidence, policy, methods, research = st.tabs([
+    'Overview', 'Explore evidence', 'Policy design studio', 'Methods & limitations', 'Supporting research',
+])
+
+with research:
+    st.markdown(Path(__file__).with_name('supporting_research.md').read_text(encoding='utf-8'))
+
 if f.empty:
     st.warning('No entries match the current filters.')
     st.stop()
 
-n1,n2,n3 = st.columns(3)
-n1.metric('Matching entries', f'{len(f):,}')
-n2.metric('Mean valence', f'{f.valence.mean():.2f}')
-n3.metric('Mean arousal', f'{f.arousal.mean():.2f}')
-
-overview, evidence, policy, methods = st.tabs(['Overview', 'Explore evidence', 'Policy design studio', 'Methods & limitations'])
 with overview:
     st.subheader('Policy stances by stakeholder')
     with st.expander('What do the macro stance labels mean?'):
@@ -238,6 +370,8 @@ with overview:
         'policy-stances-by-stakeholder.pdf',
     )
     show_chart(fig)
+    show_storytelling_charts(f)
+    show_governance_roadmap()
     with st.container(key='pdf-only-charts'):
         topics, tone = st.columns(2)
         with topics:
@@ -258,6 +392,7 @@ with overview:
             show_chart(fig)
         with tone:
             st.subheader('Emotional tone')
+            st.caption('Valence shows how positive or negative the tone is. Arousal shows how intense it is.')
             group_colors = dict(zip(sorted(df['stakeholder_group'].dropna().unique()), px.colors.qualitative.Plotly))
             fig = px.scatter(
                 f, x='valence', y='arousal', color='stakeholder_group', color_discrete_map=group_colors,
@@ -301,16 +436,26 @@ with policy:
     if chosen:
         draft='# Draft K–12 AI Policy Provisions\n\n'+'\n\n'.join(f'## {name}\n{proposals[name]}' for name in chosen)
         st.markdown(draft)
-        st.download_button('Download selected draft (Markdown)',draft,'draft_policy.md','text/markdown')
     st.warning('Before connecting proposals to evidence, add human-reviewed topic/request coding and document counterarguments and uncertainty.')
 with methods:
-    st.markdown('''### What this app measures
+    st.markdown(f'''### What this app measures
 - **Macro stance** is the broad position assigned to an entry in the dataset. An entry can express ideas that fit more than one stance. See Overview for all nine definitions.
-- **Valence** measures emotional tone, from negative (−1) through neutral (0) to positive (+1).
-- **Arousal** measures emotional intensity, from low (0) to high (1).
+- **Valence.** {VALENCE_DEFINITION}
+- **Arousal.** {AROUSAL_DEFINITION} For example, an urgent complaint about a false AI-detector accusation can have negative valence and high arousal.
 - **Policy aspects**: labels already in the CSV, not a new independent topic model.
+''')
+    st.markdown(f'''### Stakeholder groups
+{STAKEHOLDER_DEFINITION} The dashboard’s **General Public** label corresponds to **Technologists / Public** in the briefing.
+''')
+    stakeholder_counts = df['stakeholder_group'].value_counts()
+    group_lines = [
+        f'- **{group}** · {count:,} entries ({count / len(df):.1%})'
+        for group, count in stakeholder_counts.items()
+    ]
+    st.markdown('\n'.join(group_lines))
+    st.caption(f'Shares are based on all {len(df):,} dataset entries. Definitions are adapted from the K–12 AI Policy Executive Briefing and District Guide.')
 
-### Important limitations
+    st.markdown('''### Important limitations
 - The corpus is not a probability sample of U.S. public opinion.
 - Multiple entries may come from the same speaker, event, or thread.
 - Check summaries and quotes against their original sources before citing them.
