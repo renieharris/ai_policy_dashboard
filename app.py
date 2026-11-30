@@ -1,3 +1,4 @@
+from html import escape
 from io import BytesIO
 from pathlib import Path
 from textwrap import wrap
@@ -12,6 +13,39 @@ st.set_page_config(page_title='K–12 AI Policy Evidence Lab', layout='wide', in
 st.markdown(
     """
     <style>
+    .source-tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+        gap: 0.75rem;
+    }
+    .source-tile {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.85rem;
+        border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+        border-radius: 0.5rem;
+    }
+    .source-tile strong {
+        font-size: 1.125rem;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+    }
+    .source-tile .source-count {
+        margin-top: auto;
+        font-size: 0.875rem;
+    }
+    .source-share {
+        height: 0.375rem;
+        border-radius: 1rem;
+        background: color-mix(in srgb, currentColor 18%, transparent);
+    }
+    .source-share span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: currentColor;
+    }
     .st-key-pdf-only-charts [data-testid="stElementToolbar"] {
         display: none;
     }
@@ -159,22 +193,6 @@ PLATFORM_GROUPS = {
     'YouTube Comments': 'YouTube broadcasts & comments',
 }
 
-GOVERNANCE_PILLARS = {
-    'District guardrails': (
-        'Review vendor contracts for student privacy and data use, clarify when families can opt in, '
-        'and involve educators in decisions that affect their work.'
-    ),
-    'Classroom scaffolding': (
-        'Use AI tutors that ask questions or give hints, support multilingual learners, and teach students '
-        'to check AI outputs for errors and bias. Set clear, age-appropriate limits and disclosure rules.'
-    ),
-    'Authentic assessment': (
-        'Use oral explanations, in-class writing, whiteboard problem solving, or draft portfolios to see how '
-        'students reason. Keep educators responsible for grading decisions.'
-    ),
-}
-
-
 def show_chart(figure):
     figure.update_layout(
         margin=dict(l=0, r=12, t=12, b=0),
@@ -245,37 +263,21 @@ def show_storytelling_charts(entries):
         show_chart(chart)
 
     st.subheader('Where the evidence comes from')
-    st.caption('Larger tiles represent more matching entries. Select a tile to focus on that source.')
+    st.caption('Each tile shows the source’s count and percentage of matching entries.')
     platforms = (
         entries['platform'].fillna('Unspecified').replace(PLATFORM_GROUPS)
-        .value_counts().rename_axis('platform').reset_index(name='entries')
+        .value_counts()
     )
-    chart = px.treemap(
-        platforms, path=[px.Constant('All matching entries'), 'platform'], values='entries',
-        color='platform', color_discrete_sequence=px.colors.qualitative.Plotly, height=400,
-    )
-    chart.update_traces(
-        textinfo='label+value+percent root',
-        hovertemplate='<b>%{label}</b><br>%{value:,} entries<br>%{percentRoot:.1%} of matching entries<extra></extra>',
-    )
-    show_chart(chart)
-
-
-def show_governance_roadmap():
-    st.subheader('Three-pillar district governance roadmap')
-    st.caption('A proposed framework from the storytelling layout. Choose a pillar to explore examples.')
-    pillar = st.selectbox('Governance pillar', list(GOVERNANCE_PILLARS))
-    st.write(GOVERNANCE_PILLARS[pillar])
-    with st.expander('Due process across all three pillars'):
-        st.write(
-            'Give students a chance to respond to misconduct allegations. Review independent evidence such '
-            'as drafts or version history before making a disciplinary decision.'
+    tiles = []
+    for platform, count in platforms.items():
+        share = count / len(entries)
+        entry_label = 'entry' if count == 1 else 'entries'
+        tiles.append(
+            f'<div class="source-tile" role="listitem"><strong>{escape(platform)}</strong>'
+            f'<span class="source-count">{count:,} {entry_label} · {share:.1%}</span>'
+            f'<div class="source-share" aria-hidden="true"><span style="width: {share:.4%}"></span></div></div>'
         )
-    with st.expander('Policy pitfalls to address'):
-        st.write(
-            'The roadmap recommends avoiding blanket bans and publishing clear district rules so '
-            'expectations and enforcement are consistent across classrooms.'
-        )
+    st.markdown(f'<div class="source-tiles" role="list">{"".join(tiles)}</div>', unsafe_allow_html=True)
 
 
 def figure_pdf(figure):
@@ -399,7 +401,6 @@ with overview:
     )
     show_chart(fig)
     show_storytelling_charts(f)
-    show_governance_roadmap()
     with st.container(key='pdf-only-charts'):
         topics, tone = st.columns(2)
         with topics:
