@@ -61,7 +61,31 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.title('K–12 AI Policy Evidence Lab')
-st.caption('Exploratory dashboard covering video sources, community discourse, and public hearings. Verify source provenance before publishing findings.')
+
+st.subheader('Key terms')
+stakeholder_column, stance_column, aspect_column = st.columns(3)
+with stakeholder_column:
+    st.markdown(
+        '**Stakeholder**  \n'
+        'A stakeholder is the person or group represented by an entry, such as a teacher, '
+        'student, parent, administrator, or member of the general public.'
+    )
+with stance_column:
+    st.markdown(
+        '**Macro stance**  \n'
+        'A macro stance is the entry’s broad position on AI in education, such as supportive, '
+        'restrictive, skeptical, or in favor of safeguards and shared governance.'
+    )
+with aspect_column:
+    st.markdown(
+        '**Policy aspect**  \n'
+        'A policy aspect is the specific issue or policy area discussed in an entry, such as '
+        'academic integrity, student data privacy, AI literacy, or equitable access.'
+    )
+st.caption(
+    'These labels describe the coded source entries. An entry may discuss a policy aspect '
+    'and express a stance at the same time.'
+)
 
 MACRO_STANCE_DEFINITIONS = {
     'Anti-Detector / Due Process Advocate': (
@@ -203,7 +227,11 @@ def show_storytelling_charts(entries):
         show_chart(chart)
     with intensity:
         st.subheader('Discussion volume and emotional intensity')
-        st.caption('Larger bubbles represent more entries. Higher bubbles show greater average emotional intensity.')
+        st.caption(
+            'The x-axis shows the percentage of matching entries in each macro stance. Bubbles farther right '
+            'represent more common stances. Larger bubbles represent more matching entries. '
+            'Higher bubbles show greater average emotional intensity.'
+        )
         chart = px.scatter(
             summary.dropna(subset=['mean_arousal']), x='share', y='mean_arousal', size='entries',
             color='stance', color_discrete_map=STANCE_CHART_COLORS, size_max=44, height=460,
