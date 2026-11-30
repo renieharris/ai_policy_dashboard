@@ -46,6 +46,14 @@ st.markdown(
         border-radius: inherit;
         background: currentColor;
     }
+    @media (max-width: 768px), (hover: none) and (pointer: coarse) {
+        .st-key-stances-chart [data-testid="stElementToolbar"] {
+            display: none;
+        }
+        [data-testid="stPlotlyChart"] .draglayer {
+            touch-action: pan-y;
+        }
+    }
     .st-key-pdf-only-charts [data-testid="stElementToolbar"] {
         display: none;
     }
@@ -195,13 +203,16 @@ PLATFORM_GROUPS = {
 
 def show_chart(figure):
     figure.update_layout(
+        dragmode=False,
         margin=dict(l=0, r=12, t=12, b=0),
         legend=dict(orientation='h', title_text='', y=-0.2, yanchor='top'),
     )
+    figure.update_xaxes(fixedrange=True)
+    figure.update_yaxes(fixedrange=True)
     st.plotly_chart(
         figure,
         use_container_width=True,
-        config={'responsive': True, 'scrollZoom': False, 'displayModeBar': False},
+        config={'responsive': True, 'scrollZoom': False, 'doubleClick': False, 'displayModeBar': False},
     )
 
 
@@ -399,7 +410,8 @@ with overview:
         stance_chart_pdf(shares, [(trace.name, trace.marker.color) for trace in fig.data]),
         'policy-stances-by-stakeholder.pdf',
     )
-    show_chart(fig)
+    with st.container(key='stances-chart'):
+        show_chart(fig)
     show_storytelling_charts(f)
     with st.container(key='pdf-only-charts'):
         topics, tone = st.columns(2)
