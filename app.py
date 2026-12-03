@@ -13,6 +13,12 @@ st.set_page_config(page_title='K–12 AI Policy Evidence Lab', layout='wide', in
 st.markdown(
     """
     <style>
+    .st-key-dashboard-intro {
+        min-height: calc(100vh - 4rem);
+        min-height: calc(100svh - 4rem);
+        justify-content: center;
+        padding-bottom: 2rem;
+    }
     .source-tiles {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -102,7 +108,20 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-st.title('K–12 AI Policy Evidence Lab')
+with st.container(key='dashboard-intro'):
+    st.title('K–12 AI Policy Evidence Lab')
+    st.subheader('Our mission')
+    st.markdown(
+        'The K–12 AI Policy Evidence Lab helps policymakers and the public understand how '
+        'educators, students, families, and other stakeholders discuss AI in schools. Our goal '
+        'is to inform policy decisions and public conversations about how schools use AI.\n\n'
+        'We used AI-assisted collection and semantic scanning to find relevant material by '
+        'meaning as well as keywords. The dashboard generates its graphs from the resulting '
+        'dataset by grouping entries by stakeholder, topic, stance, or source, then calculating '
+        'counts, percentages, and average scores for emotional tone and intensity. The graphs '
+        'update as you change the filters. They describe the entries we collected and should be '
+        'read as a snapshot of those discussions.'
+    )
 
 st.subheader('Key terms')
 stakeholder_column, stance_column, aspect_column = st.columns(3)
@@ -180,6 +199,11 @@ STANCE_LEGEND_LABELS = {
     'Skeptical / Ambivalent': 'Skeptical',
 }
 STANCE_CHART_COLORS = dict(zip(STANCE_LEGEND_LABELS.values(), px.colors.qualitative.Plotly))
+
+with st.expander('What do the macro stance labels mean?'):
+    for label, definition in MACRO_STANCE_DEFINITIONS.items():
+        st.markdown(f'**{label}** ({STANCE_LEGEND_LABELS[label]} in the chart). {definition}')
+    st.caption('Definitions draw on the dataset labels and the K–12 AI Policy Executive Briefing and District Guide.')
 
 VALENCE_DEFINITION = (
     'How negative or positive the emotional tone is. Scores range from −1 (very negative) '
@@ -358,7 +382,7 @@ selected_groups = st.sidebar.multiselect(
 selected_aspects = st.sidebar.multiselect('Policy aspect', sorted(df['policy_aspect'].dropna().unique()))
 selected_stances = st.sidebar.multiselect(
     'Macro stance', sorted(df['macro_stance'].dropna().unique()),
-    help='The broad position expressed in an entry. See the stance definitions in Overview.',
+    help='The broad position expressed in an entry. See the stance definitions under Key terms.',
 )
 search = st.sidebar.text_input('Search summaries and quotes')
 f = df[df['stakeholder_group'].isin(selected_groups)].copy()
@@ -388,11 +412,6 @@ if f.empty:
 
 with overview:
     st.subheader('Policy stances by stakeholder')
-    with st.expander('What do the macro stance labels mean?'):
-        st.write('A macro stance is the broad position expressed in an entry. The policy aspect is the specific issue being discussed.')
-        for label, definition in MACRO_STANCE_DEFINITIONS.items():
-            st.markdown(f'**{label}** ({STANCE_LEGEND_LABELS[label]} in the chart). {definition}')
-        st.caption('Definitions draw on the dataset labels and the K–12 AI Policy Executive Briefing and District Guide.')
     counts = f.groupby(['stakeholder_group', 'macro_stance']).size().reset_index(name='count')
     counts['share'] = counts['count'] / counts.groupby('stakeholder_group')['count'].transform('sum')
     counts['chart_stance'] = counts['macro_stance'].replace(STANCE_LEGEND_LABELS)
@@ -480,7 +499,7 @@ with policy:
     st.warning('Before connecting proposals to evidence, add human-reviewed topic/request coding and document counterarguments and uncertainty.')
 with methods:
     st.markdown(f'''### What this app measures
-- **Macro stance** is the broad position assigned to an entry in the dataset. An entry can express ideas that fit more than one stance. See Overview for all nine definitions.
+- **Macro stance** is the broad position assigned to an entry in the dataset. An entry can express ideas that fit more than one stance. See Key terms for all nine definitions.
 - **Valence.** {VALENCE_DEFINITION}
 - **Arousal.** {AROUSAL_DEFINITION} For example, an urgent complaint about a false AI-detector accusation can have negative valence and high arousal.
 - **Policy aspects**: labels already in the CSV, not a new independent topic model.
