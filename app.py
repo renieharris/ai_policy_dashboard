@@ -149,55 +149,35 @@ st.caption(
 )
 
 MACRO_STANCE_DEFINITIONS = {
-    'Anti-Detector / Due Process Advocate': (
-        'Calls for safeguards against AI-based accusations or monitoring. For example, '
-        'a school should review a student’s drafts and give them a chance to respond before imposing a penalty.'
-    ),
-    'Critical / Policy Vacuum & Inconsistency': (
-        'Criticizes missing, unclear, or unevenly enforced AI rules. For example, '
-        'one teacher allows AI brainstorming while another punishes it.'
-    ),
-    'Integrationist / Socratic Intellectual Engagement': (
-        'Supports using AI to guide students’ thinking. For example, '
-        'an AI tutor asks students to explain their reasoning or offers a hint before giving an answer.'
-    ),
-    'Pro-Integration / Permissive': (
-        'Favors allowing and teaching appropriate uses of AI in school, '
-        'such as brainstorming, translation, or practicing how to check AI-generated answers.'
-    ),
-    'Prohibitionist / Restrictive': (
-        'Favors banning or tightly limiting certain uses of AI. For example, '
-        'a district might block student-facing chatbots in elementary grades.'
-    ),
-    'Regulatory / Collaborative Governance': (
-        'Favors developing clear AI rules with input from the school community. '
-        'For example, students and teachers could work together to set classroom expectations for AI use.'
-    ),
-    'Regulatory / Guardrails-First': (
-        'Supports allowing AI once safeguards are in place, such as student privacy protections, '
-        'a review of AI tools before adoption, or clear rules for permitted use.'
-    ),
-    'Regulatory / Labor Protection & Worker Voice': (
-        'Prioritizes educators’ say in how AI is used and protects their workload and professional judgment. '
-        'For example, teachers should have a say in adoption and retain final judgment over grades.'
-    ),
-    'Skeptical / Ambivalent': (
-        'Expresses doubt or mixed feelings about AI in schools. For example, '
-        'someone might see value in lesson planning while worrying about students relying on AI for assignments.'
-    ),
+    'Due Process / Anti-Detector': 'Calls for fair review of AI-related accusations and safeguards against relying on automated AI detectors for discipline.',
+    'Policy Inconsistency': 'Criticizes missing, unclear, changing, or unevenly enforced AI rules.',
+    'Authentic Assessment': 'Favors assessment that makes students’ own reasoning visible, such as oral defenses, in-class work, and portfolios.',
+    'Permissive Integration': 'Supports guided AI use in schools, such as tutoring, translation, and AI literacy.',
+    'Restrictive Bans': 'Favors banning or tightly limiting certain uses of AI, such as blocking student-facing tools or restricting them by age.',
+    'Guardrails and Governance': 'Emphasizes safeguards and oversight, including privacy, vendor review, educator input, and clear district rules.',
 }
 
 STANCE_LEGEND_LABELS = {
-    'Anti-Detector / Due Process Advocate': 'Due process',
-    'Critical / Policy Vacuum & Inconsistency': 'Policy inconsistency',
-    'Integrationist / Socratic Intellectual Engagement': 'Socratic learning',
-    'Pro-Integration / Permissive': 'Permissive',
-    'Prohibitionist / Restrictive': 'Restrictive',
-    'Regulatory / Collaborative Governance': 'Shared governance',
-    'Regulatory / Guardrails-First': 'Guardrails first',
-    'Regulatory / Labor Protection & Worker Voice': 'Educator voice',
-    'Skeptical / Ambivalent': 'Skeptical',
+    'Due Process / Anti-Detector': 'Due process / Anti-detector',
+    'Policy Inconsistency': 'Policy inconsistency',
+    'Authentic Assessment': 'Authentic assessment',
+    'Permissive Integration': 'Permissive integration',
+    'Restrictive Bans': 'Restrictive bans',
+    'Guardrails and Governance': 'Guardrails and governance',
 }
+
+ORIGINAL_STANCE_GROUPS = {
+    'Anti-Detector / Due Process Advocate': 'Due Process / Anti-Detector',
+    'Critical / Policy Vacuum & Inconsistency': 'Policy Inconsistency',
+    'Integrationist / Socratic Intellectual Engagement': 'Permissive Integration',
+    'Pro-Integration / Permissive': 'Permissive Integration',
+    'Prohibitionist / Restrictive': 'Restrictive Bans',
+    'Regulatory / Collaborative Governance': 'Guardrails and Governance',
+    'Regulatory / Guardrails-First': 'Guardrails and Governance',
+    'Regulatory / Labor Protection & Worker Voice': 'Guardrails and Governance',
+    'Skeptical / Ambivalent': 'Guardrails and Governance',
+}
+
 STANCE_CHART_COLORS = dict(zip(STANCE_LEGEND_LABELS.values(), px.colors.qualitative.Plotly))
 
 with st.expander('What do the macro stance labels mean?'):
@@ -237,6 +217,57 @@ def show_chart(figure):
         figure,
         use_container_width=True,
         config={'responsive': True, 'scrollZoom': False, 'doubleClick': False, 'displayModeBar': False},
+    )
+
+
+def show_research_findings():
+    st.subheader('How stakeholders discuss K–12 AI policy')
+    st.caption('Andrew Cai, Khonsu Buchanan, and Renie Harris · Emory University')
+    st.markdown(
+        'We examined how educators, families, students, administrators, and the public discuss AI '
+        'policy in K–12 schools. We analyzed 350 entries from sources including YouTube, Reddit, '
+        'and school board meetings. We grouped entries into six policy styles and used Word2Vec '
+        'to estimate valence (emotional tone) and arousal (emotional intensity).'
+    )
+    st.caption('These figures summarize the full study. Use Overview to explore the dataset with filters.')
+
+    figures = [
+        ('01-source-distribution.jpg', 'Figure 1 · Data source platform distribution',
+         'Reddit and school board hearings were the two largest sources, with 108 and 102 entries respectively.'),
+        ('02-stance-by-stakeholder.jpg', 'Figure 2 · Policy stances by stakeholder',
+         'Guardrails stood out in discussions among administrators and parents. Teachers devoted a larger share of their '
+         'entries to authentic assessment than other groups did, while students had the largest share of entries on due process and AI-detector protections.'),
+        ('03-net-favorability.jpg', 'Figure 3 · Net favorability by policy style',
+         'Authentic assessment and permissive integration had positive average valence. '
+         'Due process and AI-detector disputes, along with inconsistent or missing policies, had the most negative tone.'),
+        ('04-valence-and-arousal.jpg', 'Figure 4 · Stakeholder valence and arousal',
+         'Administrators and teachers had positive average valence. Parents and students had negative average '
+         'valence and higher average arousal than those two groups.'),
+        ('05-volume-and-urgency.jpg', 'Figure 5 · Discussion volume and emotional urgency',
+         'Permissive integration drew the most discussion. Due process and AI-detector disputes made up roughly '
+         '12% of entries and had the highest average emotional intensity.'),
+    ]
+    figure_folder = Path(__file__).with_name('poster_figures')
+    for filename, heading, takeaway in figures:
+        st.subheader(heading)
+        st.image(str(figure_folder / filename), width='stretch')
+        st.markdown(takeaway)
+
+    st.subheader('Conclusions and district recommendations')
+    st.markdown(
+        'The authors recommend pairing district-wide safeguards with guided classroom use and assessments '
+        'that make student reasoning visible.\n\n'
+        '- **District.** Review vendor contracts, protect student work from use in model training, support '
+        'equal access and staff training, and require evidence beyond an AI-detector result before discipline.\n'
+        '- **Classroom.** Use AI for guided tutoring and multilingual support. Teach students how to prompt, '
+        'check for bias, and disclose AI use.\n'
+        '- **Grading.** Use oral defenses, in-class writing, and other process-based work for high-stakes assessments.'
+    )
+    st.subheader('Limitations and next steps')
+    st.markdown(
+        'The mix of sources can skew whose views are captured. Future work could survey local students, families, '
+        'and educators, with more input from K–5 educators, special education teachers, and families who speak '
+        'languages other than English. It could also study how different AI policies affect learning outcomes.'
     )
 
 
@@ -365,12 +396,37 @@ def tone_chart_pdf(entries, colors):
     axes.legend(loc='upper center', bbox_to_anchor=(0.5, -0.12), ncols=2, frameon=False)
     return figure_pdf(figure)
 
+def group_macro_stances(entries):
+    original = entries['macro_stance']
+    aspect = entries['policy_aspect'].fillna('')
+    grouped = original.replace(ORIGINAL_STANCE_GROUPS)
+    mixed = original.eq('Skeptical / Ambivalent')
+    mixed_topics = {
+        'Permissive Integration': r'workforce|prompt engineering|prompt decomposition|remediation|socratic|differentiated|individualized|open access|open-source AI access|historical document synthesis',
+        'Restrictive Bans': r'district bans|network filters|screen-time limits|device hygiene|analog pedagogy protection',
+        'Policy Inconsistency': r'policy vacuum|hypocrisy|policy inaction|policy reversal|dual standards|policy inconsistency',
+        'Due Process / Anti-Detector': r'detector|grading glitches.*appeals|predictive disciplinary',
+    }
+    for category, pattern in mixed_topics.items():
+        grouped.loc[mixed & aspect.str.contains(pattern, case=False, regex=True)] = category
+
+    assessment = aspect.str.contains(
+        r'assessment redesign|authentic assessment|assessment adaptation|process-based portfolio|'
+        r'oral defense|viva voce|whiteboard problem solving|handwritten exam|in-class writing|'
+        r'blue books|human (?:grading|evaluation)',
+        case=False, regex=True,
+    )
+    grouped.loc[assessment] = 'Authentic Assessment'
+    return grouped
+
+
 @st.cache_data
 def load_data():
     d = pd.read_csv(Path(__file__).with_name('master_k12_ai_combined_dataset.csv'))
     d['date'] = pd.to_datetime(d['date'], errors='coerce')
     for col in ['valence', 'arousal']:
         d[col] = pd.to_numeric(d[col], errors='coerce')
+    d['macro_stance'] = group_macro_stances(d)
     return d
 
 df = load_data()
@@ -399,9 +455,12 @@ if not f.empty:
     n2.metric('Mean valence', f'{f.valence.mean():.2f}', help=f'{VALENCE_DEFINITION} Mean is the average across matching entries.')
     n3.metric('Mean arousal', f'{f.arousal.mean():.2f}', help=f'{AROUSAL_DEFINITION} Mean is the average across matching entries.')
 
-overview, evidence, policy, methods, research = st.tabs([
-    'Overview', 'Explore evidence', 'Policy design studio', 'Methods & limitations', 'Supporting research',
+overview, findings, evidence, policy, methods, research = st.tabs([
+    'Overview', 'Research findings', 'Explore evidence', 'Policy design studio', 'Methods & limitations', 'Supporting research',
 ])
+
+with findings:
+    show_research_findings()
 
 with research:
     st.markdown(Path(__file__).with_name('supporting_research.md').read_text(encoding='utf-8'))
@@ -460,7 +519,15 @@ with overview:
             )
             download_chart_pdf(tone_chart_pdf(f[['stakeholder_group', 'valence', 'arousal']], group_colors), 'emotional-tone.pdf')
             show_chart(fig)
-    st.info('Percentages describe entries in the filtered corpus, not percentages of U.S. teachers, students, or parents.')
+    st.caption(
+        'Percentages describe entries in the filtered corpus, not percentages of U.S. teachers, students, or parents.',
+        help=(
+            'If you filter to teachers and see 30% Permissive Integration, that means 30 out of every 100 '
+            'matching teacher entries were classified that way. The dataset draws from sources such as Reddit, '
+            'YouTube, and school board meetings, and one person may contribute multiple entries. These shares '
+            'describe the collected discussions and cannot tell you how common a view is among all U.S. teachers.'
+        ),
+    )
 with evidence:
     st.subheader('Searchable source evidence')
     st.caption('Some source URLs or excerpts may be synthetic or adapted. Do not present them as verified quotations without checking provenance.')
@@ -499,10 +566,11 @@ with policy:
     st.warning('Before connecting proposals to evidence, add human-reviewed topic/request coding and document counterarguments and uncertainty.')
 with methods:
     st.markdown(f'''### What this app measures
-- **Macro stance** is the broad position assigned to an entry in the dataset. An entry can express ideas that fit more than one stance. See Key terms for all nine definitions.
+- **Macro stance** is the broad position assigned to an entry in the dataset. An entry can express ideas that fit more than one stance. See Key terms for all six definitions.
 - **Valence.** {VALENCE_DEFINITION}
 - **Arousal.** {AROUSAL_DEFINITION} For example, an urgent complaint about a false AI-detector accusation can have negative valence and high arousal.
 - **Policy aspects**: labels already in the CSV, not a new independent topic model.
+- **How entries were grouped.** The interactive dashboard maps the original stance labels to six policy categories. Entries with assessment-focused topic labels are grouped as Authentic Assessment. Entries originally coded Skeptical / Ambivalent are grouped using their policy topics, with Guardrails and Governance as the default. The figures in Research findings use the coding from the full-study analysis.
 ''')
     st.markdown(f'''### Stakeholder groups
 {STAKEHOLDER_DEFINITION} The dashboard’s **General Public** label corresponds to **Technologists / Public** in the briefing.
