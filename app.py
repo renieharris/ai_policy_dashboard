@@ -294,7 +294,20 @@ def show_policy_builder(entries):
         for group in groups
         for title, (topic, wording) in proposals[group].items()
     }
-    chosen = st.multiselect('Select provisions to include in a draft', options)
+    def save_draft_provisions():
+        remembered = st.session_state.get('draft_policy_preferences', [])
+        selected = st.session_state['draft_policy_provisions']
+        retained = [option for option in remembered if option not in options or option in selected]
+        st.session_state['draft_policy_preferences'] = retained + [
+            option for option in selected if option not in remembered
+        ]
+
+    remembered = st.session_state.get('draft_policy_preferences', [])
+    st.session_state['draft_policy_provisions'] = [option for option in remembered if option in options]
+    chosen = st.multiselect(
+        'Select provisions to include in a draft', options,
+        key='draft_policy_provisions', on_change=save_draft_provisions,
+    )
     if not chosen:
         return
 
