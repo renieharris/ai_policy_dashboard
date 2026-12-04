@@ -220,6 +220,147 @@ def show_chart(figure):
     )
 
 
+def show_policy_builder(entries):
+    proposals = {
+        'School Administration': {
+            'District-wide AI governance': (
+                'District AI Strategy & Governance',
+                'The district will publish an AI acceptable-use policy, assign responsibility for its review, '
+                'and update approved uses after consulting educators, students, and families each school year.',
+            ),
+            'Vendor review and student data': (
+                'Student Data Sovereignty & Anti-Surveillance',
+                'Before approving an AI tool, the district will document what student data it collects, '
+                'how long it retains data, and whether the vendor can use it for model training.',
+            ),
+        },
+        'Teachers/Educators': {
+            'Educator oversight': (
+                'Human-in-the-Loop & Educator Primacy',
+                'AI may help draft feedback or instructional materials. Educators will review its output '
+                'and retain responsibility for final grades and instructional decisions.',
+            ),
+            'Assessment that shows student reasoning': (
+                'Oral Defense Assessment Policy',
+                'For designated high-stakes assignments, teachers will offer an accessible way for students '
+                'to show their reasoning, such as an oral explanation, in-class response, or annotated draft.',
+            ),
+        },
+        'Parents': {
+            'Family notice and data consent': (
+                'Parental Rights & Data Consent',
+                'Schools will tell families which AI tools students use, what data those tools collect, '
+                'and how to ask questions or request an alternative. Schools will obtain consent where required.',
+            ),
+            'Age-appropriate classroom use': (
+                'Early Childhood & Foundational Development',
+                'Schools will set grade-specific limits for AI tools. In early grades, classroom use will '
+                'prioritize teacher-led activities and protect time for foundational reading and writing.',
+            ),
+        },
+        'Students': {
+            'Fair review of suspected misuse': (
+                'Restorative Honor Codes & Digital Conduct',
+                'Schools will explain the concern to the student, review drafts or other independent evidence, '
+                'and give the student a chance to respond before making an academic integrity decision.',
+            ),
+            'Student input on assignment rules': (
+                'Student-Authored Academic Integrity Charter',
+                'Teachers will state permitted AI uses and disclosure expectations for each assignment. '
+                'Students will help review classroom examples and suggest clarifications.',
+            ),
+        },
+        'General Public': {
+            'AI literacy for all students': (
+                'District-Wide AI Integration & Literacy',
+                'The district will teach students to verify AI outputs, recognize bias, and disclose AI '
+                'assistance. It will provide access to approved tools during school and offer alternatives.',
+            ),
+            'Strong assessment design': (
+                'Cognitive Friction & Assessment Redesign',
+                'Schools will design assignments that ask students to explain their choices and check their work, '
+                'including when AI is allowed. Rubrics will assess the student’s reasoning and revisions.',
+            ),
+        },
+    }
+    st.subheader('Build a draft AI policy')
+    st.caption(
+        'These sample provisions draw on frequently mentioned issues in Policy planning and in each '
+        'stakeholder group’s entries. Mention counts show how often an issue came up in the full dataset.'
+    )
+    groups = st.multiselect('Stakeholder groups to include', proposals, default=list(proposals))
+    options = {
+        f'{group} · {title}': (group, title, topic, wording)
+        for group in groups
+        for title, (topic, wording) in proposals[group].items()
+    }
+    chosen = st.multiselect('Select provisions to include in a draft', options)
+    if not chosen:
+        return
+
+    counts = entries.groupby(['stakeholder_group', 'policy_aspect']).size()
+    draft = ['### Draft K–12 AI policy provisions']
+    for option in chosen:
+        _, title, _, wording = options[option]
+        draft.append(f'#### {title}\n\n{wording}')
+    st.markdown('\n\n'.join(draft))
+
+    with st.expander('Why these provisions are included'):
+        for option in chosen:
+            group, title, topic, _ = options[option]
+            count = counts.get((group, topic), 0)
+            st.markdown(f'- **{title}** draws on *{topic}* ({count} {group} entries).')
+        st.caption('An issue can be mentioned by people who disagree about what schools should do.')
+
+
+def show_policy_planning_charts(entries):
+    issue_totals = entries['policy_aspect'].value_counts()
+    if issue_totals.empty:
+        st.info('The matching entries have no policy aspect labels.')
+        return
+
+    top_issues = issue_totals.head(12).index
+    group_totals = entries['stakeholder_group'].value_counts().sort_index()
+    counts = pd.crosstab(entries['policy_aspect'], entries['stakeholder_group']).reindex(
+        index=top_issues, columns=group_totals.index, fill_value=0,
+    )
+    group_labels = ['<br>'.join(wrap(label, width=13)) for label in counts.columns]
+
+    st.subheader('Policy priorities by stakeholder')
+    st.caption('The most mentioned issues in the current filters. Each cell shows the share of a stakeholder group’s matching entries that discuss the issue.')
+    chart = px.imshow(
+        counts.div(group_totals).to_numpy(), x=group_labels,
+        y=['<br>'.join(wrap(label, width=24)) for label in counts.index],
+        text_auto='.0%', color_continuous_scale='Blues', aspect='auto',
+        height=max(300, 59 * len(counts.index) + 85),
+    )
+    chart.update_traces(customdata=counts.to_numpy(),
+                        hovertemplate='%{y}<br>%{x}<br>%{customdata} entries · %{z:.1%} of group<extra></extra>')
+    chart.update_xaxes(side='top', tickmode='array', tickvals=group_labels,
+                       showticklabels=True, tickangle=0, tickfont=dict(size=12), automargin=True)
+    chart.update_layout(coloraxis_showscale=False)
+    show_chart(chart)
+
+    st.subheader('Discussion volume and intensity by issue')
+    st.caption('Farther right means an issue appears more often. Higher means greater average emotional intensity. Color shows how positive or negative the tone is.')
+    issues = (
+        entries.loc[entries['policy_aspect'].isin(top_issues)].groupby('policy_aspect')
+        .agg(count=('policy_aspect', 'size'), valence=('valence', 'mean'), arousal=('arousal', 'mean'))
+        .reset_index()
+    )
+    issues['share'] = issues['count'] / len(entries)
+    chart = px.scatter(
+        issues.dropna(subset=['arousal']), x='share', y='arousal', size='count', color='valence',
+        hover_name='policy_aspect', hover_data={'share': ':.1%', 'count': True, 'valence': ':+.2f', 'arousal': ':.2f'},
+        color_continuous_scale=['#B83236', '#F3EBDD', '#23754E'], range_color=(-1, 1),
+        height=420, size_max=36,
+        labels={'share': 'Share of matching entries', 'count': 'Matching entries', 'arousal': 'Mean arousal', 'valence': 'Mean valence'},
+    )
+    chart.update_xaxes(tickformat='.0%', nticks=5)
+    chart.update_layout(coloraxis_colorbar=dict(orientation='h', y=-0.27, len=0.8, title='Mean valence'))
+    show_chart(chart)
+
+
 def show_research_findings():
     st.subheader('How stakeholders discuss K–12 AI policy')
     st.caption('Andrew Cai, Khonsu Buchanan, and Renie Harris · Emory University')
@@ -435,19 +576,13 @@ stakeholder_groups = sorted(df['stakeholder_group'].dropna().unique())
 selected_groups = st.sidebar.multiselect(
     'Stakeholder group', stakeholder_groups, default=stakeholder_groups, help=STAKEHOLDER_DEFINITION,
 )
-selected_aspects = st.sidebar.multiselect('Policy aspect', sorted(df['policy_aspect'].dropna().unique()))
 selected_stances = st.sidebar.multiselect(
     'Macro stance', sorted(df['macro_stance'].dropna().unique()),
     help='The broad position expressed in an entry. See the stance definitions under Key terms.',
 )
-search = st.sidebar.text_input('Search summaries and quotes')
 f = df[df['stakeholder_group'].isin(selected_groups)].copy()
-if selected_aspects:
-    f = f[f['policy_aspect'].isin(selected_aspects)]
 if selected_stances:
     f = f[f['macro_stance'].isin(selected_stances)]
-if search:
-    f = f[f['summary_or_quote'].fillna('').str.contains(search, case=False, regex=False)]
 
 if not f.empty:
     n1, n2, n3 = st.columns(3)
@@ -455,19 +590,23 @@ if not f.empty:
     n2.metric('Mean valence', f'{f.valence.mean():.2f}', help=f'{VALENCE_DEFINITION} Mean is the average across matching entries.')
     n3.metric('Mean arousal', f'{f.arousal.mean():.2f}', help=f'{AROUSAL_DEFINITION} Mean is the average across matching entries.')
 
-overview, findings, evidence, policy, methods, research = st.tabs([
-    'Overview', 'Research findings', 'Explore evidence', 'Policy design studio', 'Methods & limitations', 'Supporting research',
+overview, planning, findings, evidence, policy, methods = st.tabs([
+    'Overview', 'Policy planning', 'Research findings', 'Explore evidence',
+    'Policy design studio', 'Methods & limitations',
 ])
 
 with findings:
     show_research_findings()
 
-with research:
-    st.markdown(Path(__file__).with_name('supporting_research.md').read_text(encoding='utf-8'))
+with policy:
+    show_policy_builder(df)
 
 if f.empty:
     st.warning('No entries match the current filters.')
     st.stop()
+
+with planning:
+    show_policy_planning_charts(f)
 
 with overview:
     st.subheader('Policy stances by stakeholder')
@@ -549,21 +688,6 @@ with evidence:
             st.link_button('Open source', entry['source_url'])
     st.dataframe(sorted_evidence,use_container_width=True,hide_index=True,column_config={'source_url':st.column_config.LinkColumn('Source URL')})
     st.download_button('Export filtered entries (CSV)',f[show_cols].to_csv(index=False).encode('utf-8'),'filtered_evidence.csv','text/csv')
-with policy:
-    st.subheader('Draft policy provision explorer')
-    st.caption('These are proposed examples, not findings or validated preferences of the sampled stakeholders.')
-    proposals={
-        'Academic integrity': 'Assignments should state permitted AI uses and disclosure requirements.',
-        'Student data privacy': 'District-approved AI tools must undergo privacy and security review before use with student data.',
-        'AI literacy': 'Students should receive age-appropriate instruction on AI limitations, bias, and verification.',
-        'Fairness in enforcement': 'AI-detector output alone must not establish academic misconduct.',
-        'Equitable access': 'Schools should provide equitable access to approved learning tools and alternatives.'
-    }
-    chosen=st.multiselect('Select provisions to include in a draft',list(proposals))
-    if chosen:
-        draft='# Draft K–12 AI Policy Provisions\n\n'+'\n\n'.join(f'## {name}\n{proposals[name]}' for name in chosen)
-        st.markdown(draft)
-    st.warning('Before connecting proposals to evidence, add human-reviewed topic/request coding and document counterarguments and uncertainty.')
 with methods:
     st.markdown(f'''### What this app measures
 - **Macro stance** is the broad position assigned to an entry in the dataset. An entry can express ideas that fit more than one stance. See Key terms for all six definitions.
