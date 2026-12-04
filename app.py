@@ -10,14 +10,17 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 st.set_page_config(page_title='K–12 AI Policy Evidence Lab', layout='wide', initial_sidebar_state='auto')
-st.markdown(
+st.html(
     """
     <style>
+    [data-testid="stMainBlockContainer"] {
+        padding-top: 4rem;
+    }
     .st-key-dashboard-intro {
-        min-height: calc(100vh - 4rem);
-        min-height: calc(100svh - 4rem);
-        justify-content: center;
-        padding-bottom: 2rem;
+        gap: 0.5rem;
+    }
+    .st-key-dashboard-intro :is(h1, h3) {
+        padding-block: 0;
     }
     .source-tiles {
         display: grid;
@@ -105,8 +108,7 @@ st.markdown(
         }
     }
     </style>
-    """,
-    unsafe_allow_html=True,
+    """
 )
 with st.container(key='dashboard-intro'):
     st.title('K–12 AI Policy Evidence Lab')
@@ -285,7 +287,7 @@ def show_policy_builder(entries):
     }
     st.subheader('Build a draft AI policy')
     st.caption(
-        'These sample provisions draw on frequently mentioned issues in Policy planning and in each '
+        'These sample provisions draw on frequently mentioned issues in Overview and in each '
         'stakeholder group’s entries. Mention counts show how often an issue came up in the full dataset.'
     )
     groups = st.multiselect('Stakeholder groups to include', proposals, default=list(proposals))
@@ -326,7 +328,7 @@ def show_policy_builder(entries):
         st.caption('An issue can be mentioned by people who disagree about what schools should do.')
 
 
-def show_policy_planning_charts(entries):
+def show_policy_priorities(entries):
     issue_totals = entries['policy_aspect'].value_counts()
     if issue_totals.empty:
         st.info('The matching entries have no policy aspect labels.')
@@ -352,25 +354,6 @@ def show_policy_planning_charts(entries):
     chart.update_xaxes(side='top', tickmode='array', tickvals=group_labels,
                        showticklabels=True, tickangle=0, tickfont=dict(size=12), automargin=True)
     chart.update_layout(coloraxis_showscale=False)
-    show_chart(chart)
-
-    st.subheader('Discussion volume and intensity by issue')
-    st.caption('Farther right means an issue appears more often. Higher means greater average emotional intensity. Color shows how positive or negative the tone is.')
-    issues = (
-        entries.loc[entries['policy_aspect'].isin(top_issues)].groupby('policy_aspect')
-        .agg(count=('policy_aspect', 'size'), valence=('valence', 'mean'), arousal=('arousal', 'mean'))
-        .reset_index()
-    )
-    issues['share'] = issues['count'] / len(entries)
-    chart = px.scatter(
-        issues.dropna(subset=['arousal']), x='share', y='arousal', size='count', color='valence',
-        hover_name='policy_aspect', hover_data={'share': ':.1%', 'count': True, 'valence': ':+.2f', 'arousal': ':.2f'},
-        color_continuous_scale=['#B83236', '#F3EBDD', '#23754E'], range_color=(-1, 1),
-        height=420, size_max=36,
-        labels={'share': 'Share of matching entries', 'count': 'Matching entries', 'arousal': 'Mean arousal', 'valence': 'Mean valence'},
-    )
-    chart.update_xaxes(tickformat='.0%', nticks=5)
-    chart.update_layout(coloraxis_colorbar=dict(orientation='h', y=-0.27, len=0.8, title='Mean valence'))
     show_chart(chart)
 
 
@@ -581,6 +564,11 @@ def load_data():
     for col in ['valence', 'arousal']:
         d[col] = pd.to_numeric(d[col], errors='coerce')
     d['macro_stance'] = group_macro_stances(d)
+    bilingual_aspect = 'Bilingual Education & Immigrant Language Scaffolding'
+    d['policy_aspect'] = d['policy_aspect'].replace({
+        'Indigenous Cultural Preservation & Language Sovereignty': bilingual_aspect,
+        'Linguistic Sovereignty in Hawaiian Immersion Schools': bilingual_aspect,
+    })
     return d
 
 df = load_data()
@@ -603,8 +591,8 @@ if not f.empty:
     n2.metric('Mean valence', f'{f.valence.mean():.2f}', help=f'{VALENCE_DEFINITION} Mean is the average across matching entries.')
     n3.metric('Mean arousal', f'{f.arousal.mean():.2f}', help=f'{AROUSAL_DEFINITION} Mean is the average across matching entries.')
 
-overview, planning, findings, evidence, policy, methods = st.tabs([
-    'Overview', 'Policy planning', 'Research findings', 'Explore evidence',
+overview, findings, evidence, policy, methods = st.tabs([
+    'Overview', 'Research findings', 'Explore evidence',
     'Policy design studio', 'Methods & limitations',
 ])
 
@@ -618,10 +606,8 @@ if f.empty:
     st.warning('No entries match the current filters.')
     st.stop()
 
-with planning:
-    show_policy_planning_charts(f)
-
 with overview:
+    show_policy_priorities(f)
     st.subheader('Policy stances by stakeholder')
     counts = f.groupby(['stakeholder_group', 'macro_stance']).size().reset_index(name='count')
     counts['share'] = counts['count'] / counts.groupby('stakeholder_group')['count'].transform('sum')
@@ -706,7 +692,7 @@ with methods:
 - **Macro stance** is the broad position assigned to an entry in the dataset. An entry can express ideas that fit more than one stance. See Key terms for all six definitions.
 - **Valence.** {VALENCE_DEFINITION}
 - **Arousal.** {AROUSAL_DEFINITION} For example, an urgent complaint about a false AI-detector accusation can have negative valence and high arousal.
-- **Policy aspects**: labels already in the CSV, not a new independent topic model.
+- **Policy aspects** are based on the labels in the source CSV. For dashboard display, **Bilingual Education & Immigrant Language Scaffolding** also includes entries on Indigenous language sovereignty, including Hawaiian immersion.
 - **How entries were grouped.** The interactive dashboard maps the original stance labels to six policy categories. Entries with assessment-focused topic labels are grouped as Authentic Assessment. Entries originally coded Skeptical / Ambivalent are grouped using their policy topics, with Guardrails and Governance as the default. The figures in Research findings use the coding from the full-study analysis.
 ''')
     st.markdown(f'''### Stakeholder groups
@@ -718,7 +704,7 @@ with methods:
         for group, count in stakeholder_counts.items()
     ]
     st.markdown('\n'.join(group_lines))
-    st.caption(f'Shares are based on all {len(df):,} dataset entries. Definitions are adapted from the K–12 AI Policy Executive Briefing and District Guide.')
+    st.caption(f'Shares are based on the {len(df):,} entries included in the interactive dashboard. Definitions are adapted from the K–12 AI Policy Executive Briefing and District Guide.')
 
     st.markdown('''### Important limitations
 - The corpus is not a probability sample of U.S. public opinion.
