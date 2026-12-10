@@ -227,69 +227,72 @@ def show_chart(figure):
     )
 
 
+POLICY_PROPOSALS = {
+    'School Administration': {
+        'District-wide AI governance': (
+            'District AI Strategy & Governance',
+            'The district will publish an AI acceptable-use policy, assign responsibility for its review, '
+            'and update approved uses after consulting educators, students, and families each school year.',
+        ),
+        'Vendor review and student data': (
+            'Student Data Sovereignty & Anti-Surveillance',
+            'Before approving an AI tool, the district will document what student data it collects, '
+            'how long it retains data, and whether the vendor can use it for model training.',
+        ),
+    },
+    'Teachers/Educators': {
+        'Educator oversight': (
+            'Human-in-the-Loop & Educator Primacy',
+            'AI may help draft feedback or instructional materials. Educators will review its output '
+            'and retain responsibility for final grades and instructional decisions.',
+        ),
+        'Assessment that shows student reasoning': (
+            'Oral Defense Assessment Policy',
+            'For designated high-stakes assignments, teachers will offer an accessible way for students '
+            'to show their reasoning, such as an oral explanation, in-class response, or annotated draft.',
+        ),
+    },
+    'Parents': {
+        'Family notice and data consent': (
+            'Parental Rights & Data Consent',
+            'Schools will tell families which AI tools students use, what data those tools collect, '
+            'and how to ask questions or request an alternative. Schools will obtain consent where required.',
+        ),
+        'Age-appropriate classroom use': (
+            'Early Childhood & Foundational Development',
+            'Schools will set grade-specific limits for AI tools. In early grades, classroom use will '
+            'prioritize teacher-led activities and protect time for foundational reading and writing.',
+        ),
+    },
+    'Students': {
+        'Fair review of suspected misuse': (
+            'Restorative Honor Codes & Digital Conduct',
+            'Schools will explain the concern to the student, review drafts or other independent evidence, '
+            'and give the student a chance to respond before making an academic integrity decision.',
+        ),
+        'Student input on assignment rules': (
+            'Student-Authored Academic Integrity Charter',
+            'Teachers will state permitted AI uses and disclosure expectations for each assignment. '
+            'Students will help review classroom examples and suggest clarifications.',
+        ),
+    },
+    'General Public': {
+        'AI literacy for all students': (
+            'District-Wide AI Integration & Literacy',
+            'The district will teach students to verify AI outputs, recognize bias, and disclose AI '
+            'assistance. It will provide access to approved tools during school and offer alternatives.',
+        ),
+        'Strong assessment design': (
+            'Cognitive Friction & Assessment Redesign',
+            'Schools will design assignments that ask students to explain their choices and check their work, '
+            'including when AI is allowed. Rubrics will assess the student’s reasoning and revisions.',
+        ),
+    },
+}
+
+
 def show_policy_builder(entries):
-    proposals = {
-        'School Administration': {
-            'District-wide AI governance': (
-                'District AI Strategy & Governance',
-                'The district will publish an AI acceptable-use policy, assign responsibility for its review, '
-                'and update approved uses after consulting educators, students, and families each school year.',
-            ),
-            'Vendor review and student data': (
-                'Student Data Sovereignty & Anti-Surveillance',
-                'Before approving an AI tool, the district will document what student data it collects, '
-                'how long it retains data, and whether the vendor can use it for model training.',
-            ),
-        },
-        'Teachers/Educators': {
-            'Educator oversight': (
-                'Human-in-the-Loop & Educator Primacy',
-                'AI may help draft feedback or instructional materials. Educators will review its output '
-                'and retain responsibility for final grades and instructional decisions.',
-            ),
-            'Assessment that shows student reasoning': (
-                'Oral Defense Assessment Policy',
-                'For designated high-stakes assignments, teachers will offer an accessible way for students '
-                'to show their reasoning, such as an oral explanation, in-class response, or annotated draft.',
-            ),
-        },
-        'Parents': {
-            'Family notice and data consent': (
-                'Parental Rights & Data Consent',
-                'Schools will tell families which AI tools students use, what data those tools collect, '
-                'and how to ask questions or request an alternative. Schools will obtain consent where required.',
-            ),
-            'Age-appropriate classroom use': (
-                'Early Childhood & Foundational Development',
-                'Schools will set grade-specific limits for AI tools. In early grades, classroom use will '
-                'prioritize teacher-led activities and protect time for foundational reading and writing.',
-            ),
-        },
-        'Students': {
-            'Fair review of suspected misuse': (
-                'Restorative Honor Codes & Digital Conduct',
-                'Schools will explain the concern to the student, review drafts or other independent evidence, '
-                'and give the student a chance to respond before making an academic integrity decision.',
-            ),
-            'Student input on assignment rules': (
-                'Student-Authored Academic Integrity Charter',
-                'Teachers will state permitted AI uses and disclosure expectations for each assignment. '
-                'Students will help review classroom examples and suggest clarifications.',
-            ),
-        },
-        'General Public': {
-            'AI literacy for all students': (
-                'District-Wide AI Integration & Literacy',
-                'The district will teach students to verify AI outputs, recognize bias, and disclose AI '
-                'assistance. It will provide access to approved tools during school and offer alternatives.',
-            ),
-            'Strong assessment design': (
-                'Cognitive Friction & Assessment Redesign',
-                'Schools will design assignments that ask students to explain their choices and check their work, '
-                'including when AI is allowed. Rubrics will assess the student’s reasoning and revisions.',
-            ),
-        },
-    }
+    proposals = POLICY_PROPOSALS
     st.subheader('Build a draft AI policy')
     st.caption(
         'These sample provisions draw on frequently mentioned issues in Overview and in each '
@@ -365,6 +368,38 @@ def show_research_findings():
         st.subheader(heading)
         st.image(str(figure_folder / filename), width='stretch')
         st.markdown(takeaway)
+
+
+def show_valence_by_policy_aspect(entries):
+    st.subheader('Valence by policy aspects')
+    st.caption(
+        'Each dot shows the average valence of matching entries for an aspect used in the AI policy builder. '
+        'Hover over a dot to see the number of scored entries.'
+    )
+    aspects = {aspect for provisions in POLICY_PROPOSALS.values() for aspect, _ in provisions.values()}
+    scored = entries[entries['policy_aspect'].isin(aspects)].dropna(subset=['valence'])
+    if scored.empty:
+        st.info('No matching entries have valence scores for these policy aspects.')
+        return
+
+    summary = scored.groupby('policy_aspect', as_index=False).agg(
+        mean_valence=('valence', 'mean'), scored_entries=('valence', 'size'),
+    ).sort_values('mean_valence', ascending=False)
+    chart = px.scatter(
+        summary, x='mean_valence', y='policy_aspect', height=max(300, 48 * len(summary)),
+        hover_data={'mean_valence': ':+.2f', 'scored_entries': True},
+        labels={'mean_valence': 'Average valence', 'policy_aspect': 'Policy aspect',
+                'scored_entries': 'Scored entries'},
+    )
+    chart.update_traces(marker_size=10)
+    chart.update_xaxes(range=[-1.05, 1.05])
+    chart.update_yaxes(
+        title_text=None, autorange='reversed', tickvals=summary['policy_aspect'],
+        ticktext=['<br>'.join(wrap(aspect, width=24)) for aspect in summary['policy_aspect']],
+        automargin=True,
+    )
+    chart.add_vline(x=0, line_dash='dot', line_color='#667085', layer='below')
+    show_chart(chart)
 
 
 def show_core_variable_mapping(entries, stakeholder_groups):
@@ -685,6 +720,7 @@ with overview:
         ),
     )
     show_core_variable_mapping(f, stakeholder_groups)
+    show_valence_by_policy_aspect(f)
 
 with evidence:
     st.subheader('Searchable source evidence')
