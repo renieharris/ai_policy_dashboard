@@ -333,35 +333,6 @@ def show_policy_builder(entries):
         st.caption('An issue can be mentioned by people who disagree about what schools should do.')
 
 
-def show_policy_priorities(entries):
-    issue_totals = entries['policy_aspect'].value_counts()
-    if issue_totals.empty:
-        st.info('The matching entries have no policy aspect labels.')
-        return
-
-    top_issues = issue_totals.head(12).index
-    group_totals = entries['stakeholder_group'].value_counts().sort_index()
-    counts = pd.crosstab(entries['policy_aspect'], entries['stakeholder_group']).reindex(
-        index=top_issues, columns=group_totals.index, fill_value=0,
-    )
-    group_labels = ['<br>'.join(wrap(label, width=13)) for label in counts.columns]
-
-    st.subheader('Policy priorities by stakeholder')
-    st.caption('The most mentioned issues in the current filters. Each cell shows the share of a stakeholder group’s matching entries that discuss the issue.')
-    chart = px.imshow(
-        counts.div(group_totals).to_numpy(), x=group_labels,
-        y=['<br>'.join(wrap(label, width=24)) for label in counts.index],
-        text_auto='.0%', color_continuous_scale='Blues', aspect='auto',
-        height=max(300, 59 * len(counts.index) + 85),
-    )
-    chart.update_traces(customdata=counts.to_numpy(),
-                        hovertemplate='%{y}<br>%{x}<br>%{customdata} entries · %{z:.1%} of group<extra></extra>')
-    chart.update_xaxes(side='top', tickmode='array', tickvals=group_labels,
-                       showticklabels=True, tickangle=0, tickfont=dict(size=12), automargin=True)
-    chart.update_layout(coloraxis_showscale=False)
-    show_chart(chart)
-
-
 def show_research_findings():
     st.subheader('How stakeholders discuss K–12 AI policy')
     st.caption('Andrew Cai, Khonsu Buchanan, and Renie Harris · Emory University')
@@ -411,24 +382,6 @@ def show_research_findings():
         'families, and educators, with more input from K–5 educators, special education teachers, and families who '
         'speak languages other than English. We could also study how different AI policies affect learning outcomes.'
     )
-
-
-def show_valence_arousal_chart(entries, stakeholder_groups):
-    st.subheader('Valence and arousal by stakeholder group')
-    st.caption(
-        f'Each point represents one of the {len(entries):,} entries in the full dataset. '
-        'Valence measures how positive or negative the tone is. Arousal measures emotional intensity.'
-    )
-    valence_arousal_chart = px.scatter(
-        entries, x='valence', y='arousal', color='stakeholder_group', opacity=0.65,
-        hover_name='master_id', hover_data=['macro_stance', 'policy_aspect'],
-        category_orders={'stakeholder_group': stakeholder_groups},
-        labels={
-            'valence': 'Valence', 'arousal': 'Arousal', 'stakeholder_group': 'Stakeholder group',
-            'macro_stance': 'Macro stance', 'policy_aspect': 'Policy aspect',
-        },
-    )
-    show_chart(valence_arousal_chart)
 
 
 def show_core_variable_mapping(entries, stakeholder_groups):
@@ -665,13 +618,10 @@ with policy:
     show_policy_builder(df)
 
 if f.empty:
-    with overview:
-        show_valence_arousal_chart(df, stakeholder_groups)
     st.warning('No entries match the current filters.')
     st.stop()
 
 with overview:
-    show_policy_priorities(f)
     st.subheader('Entries by stakeholder group')
     entry_counts = (
         f['stakeholder_group'].value_counts()
@@ -689,7 +639,7 @@ with overview:
     entry_chart.update_yaxes(title_text=None, autorange='reversed')
     show_chart(entry_chart)
 
-    st.subheader('Policy stances by stakeholder')
+    st.subheader('Macro stances by stakeholder')
     counts = f.groupby(['stakeholder_group', 'macro_stance']).size().reset_index(name='count')
     counts['share'] = counts['count'] / counts.groupby('stakeholder_group')['count'].transform('sum')
     counts['chart_stance'] = counts['macro_stance'].replace(STANCE_LEGEND_LABELS)
@@ -719,7 +669,6 @@ with overview:
             'describe the collected discussions and cannot tell you how common a view is among all U.S. teachers.'
         ),
     )
-    show_valence_arousal_chart(df, stakeholder_groups)
     show_core_variable_mapping(f, stakeholder_groups)
 
 with evidence:
