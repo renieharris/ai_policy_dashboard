@@ -366,31 +366,14 @@ def show_research_findings():
         st.image(str(figure_folder / filename), width='stretch')
         st.markdown(takeaway)
 
-    st.subheader('Conclusions and district recommendations')
-    st.markdown(
-        'We recommend pairing district-wide safeguards with guided classroom use and assessments '
-        'that make student reasoning visible.\n\n'
-        '- **District.** Review vendor contracts, protect student work from use in model training, support '
-        'equal access and staff training, and require evidence beyond an AI-detector result before discipline.\n'
-        '- **Classroom.** Use AI for guided tutoring and multilingual support. Teach students how to prompt, '
-        'check for bias, and disclose AI use.\n'
-        '- **Grading.** Use oral defenses, in-class writing, and other process-based work for high-stakes assessments.'
-    )
-    st.subheader('Limitations and next steps')
-    st.markdown(
-        'Our mix of sources can skew whose views we captured. In future work, we could survey local students, '
-        'families, and educators, with more input from K–5 educators, special education teachers, and families who '
-        'speak languages other than English. We could also study how different AI policies affect learning outcomes.'
-    )
-
 
 def show_core_variable_mapping(entries, stakeholder_groups):
     st.subheader('Core Variable Mapping')
-    measure = st.radio('Compare stakeholder responses by', ['Emotional tone', 'Emotional intensity'], horizontal=True)
-    score_column = {'Emotional tone': 'valence', 'Emotional intensity': 'arousal'}[measure]
+    measure = st.radio('Compare stakeholder responses by', ['Valence', 'Arousal'], horizontal=True)
+    score_column = measure.lower()
     score_label = {
-        'valence': 'Emotional tone (negative to positive)',
-        'arousal': 'Emotional intensity (calm to activated)',
+        'valence': 'Valence (negative to positive)',
+        'arousal': 'Arousal (calm to activated)',
     }[score_column]
     st.caption(
         'Each dot shows a stakeholder group’s average score for a policy category. Longer bars show '
@@ -463,7 +446,7 @@ def show_storytelling_charts(entries, total_entries):
     st.caption('Values update with the sidebar filters. The sentiment and intensity charts use the dataset’s macro stance labels.')
     sentiment, intensity = st.columns(2)
     with sentiment:
-        st.subheader('Emotional tone by macro stance')
+        st.subheader('Valence by macro stance')
         st.caption('Bars show the average valence. Negative values fall left of zero and positive values fall right.')
         scored = summary.dropna(subset=['mean_valence']).sort_values('mean_valence')
         chart = px.bar(
@@ -480,11 +463,11 @@ def show_storytelling_charts(entries, total_entries):
         chart.update_yaxes(title_text=None, categoryorder='array', categoryarray=scored['stance'].tolist())
         show_chart(chart)
     with intensity:
-        st.subheader('Discussion volume and emotional intensity')
+        st.subheader('Discussion volume and arousal')
         st.caption(
             'The x-axis shows the percentage of matching entries in each macro stance. Bubbles farther right '
             'represent more common stances. Larger bubbles represent more matching entries. '
-            'Higher bubbles show greater average emotional intensity. '
+            'Higher bubbles show greater average arousal. '
             f'Hover over a bubble to see its matching entry count out of all {total_entries:,} entries.'
         )
         intensity_data = summary.dropna(subset=['mean_arousal']).assign(
@@ -608,7 +591,7 @@ if not f.empty:
 
 overview, findings, evidence, policy, methods = st.tabs([
     'Overview', 'Research findings', 'Explore evidence',
-    'Policy design studio', 'Methods & limitations',
+    'Policy design studio', 'Conclusion, Discussion and Next Steps',
 ])
 
 with findings:
@@ -616,6 +599,38 @@ with findings:
 
 with policy:
     show_policy_builder(df)
+
+with methods:
+    st.subheader('Discussion')
+    st.markdown(
+        'We found that the topics people discussed most often differed from the topics that drew '
+        'the strongest emotional responses. Permissive integration drew the most discussion, '
+        'while due process and AI-detector disputes had the highest average arousal. '
+        'Districts should consider both how often an issue comes up and how strongly people respond. '
+        'We also identified a risk that blanket bans and reliance on unreliable AI detectors can '
+        'deepen anxiety and distrust among families.'
+    )
+    st.subheader('Conclusions and district recommendations')
+    st.markdown(
+        'We recommend setting district-wide standards for privacy and grading and designing classroom '
+        'activities and assessments that build critical thinking and AI literacy.\n\n'
+        '- **District.** Audit vendor contracts, prohibit vendors from using student essays to train models, '
+        'provide equitable access and staff training, and require evidence beyond an AI-detector result '
+        'before disciplining a student.\n'
+        '- **Classroom.** Use AI for guided tutoring that prompts student reasoning and supports multilingual '
+        'learners. Set expectations for citing AI use and teach students to write prompts and check for bias.\n'
+        '- **Grading.** Use oral defenses, handwritten exams, and in-class essays for high-stakes assessments '
+        'so students can show their reasoning.'
+    )
+    st.subheader('Limitations and next steps')
+    st.markdown(
+        'Our sources, including platforms like Reddit, may overrepresent people who choose to post publicly. '
+        'K–5 educators, special education teachers, and families who speak languages other than English '
+        'are underrepresented in our data. In future surveys of local students, families, and community '
+        'members, we should actively seek input from these groups so their perspectives are better represented. '
+        'We could then pair the discussion data with quantitative measures of how AI policies '
+        'are implemented and how they relate to student learning outcomes.'
+    )
 
 if f.empty:
     st.warning('No entries match the current filters.')
@@ -692,29 +707,3 @@ with evidence:
             st.link_button('Open source', entry['source_url'])
     st.dataframe(sorted_evidence,use_container_width=True,hide_index=True,column_config={'source_url':st.column_config.LinkColumn('Source URL')})
     st.download_button('Export filtered entries (CSV)',f[show_cols].to_csv(index=False).encode('utf-8'),'filtered_evidence.csv','text/csv')
-with methods:
-    st.markdown(f'''### What this app measures
-- **Macro stance** is the broad position assigned to an entry in the dataset. An entry can express ideas that fit more than one stance. See Key terms for all six definitions.
-- **Valence.** {VALENCE_DEFINITION}
-- **Arousal.** {AROUSAL_DEFINITION} For example, an urgent complaint about a false AI-detector accusation can have negative valence and high arousal.
-- **Policy aspects** are based on the labels in the source CSV. For dashboard display, **Bilingual Education & Immigrant Language Scaffolding** also includes entries on Indigenous language sovereignty, including Hawaiian immersion.
-- **How entries were grouped.** The interactive dashboard maps the original stance labels to six policy categories. Entries with assessment-focused topic labels are grouped as Authentic Assessment. Entries originally coded Skeptical / Ambivalent are grouped using their policy topics, with Guardrails and Governance as the default. The figures in Research findings use the coding from the full-study analysis.
-''')
-    st.markdown(f'''### Stakeholder groups
-{STAKEHOLDER_DEFINITION} The dashboard’s **General Public** label corresponds to **Technologists / Public** in the briefing.
-''')
-    stakeholder_counts = df['stakeholder_group'].value_counts()
-    group_lines = [
-        f'- **{group}** · {count:,} entries ({count / len(df):.1%})'
-        for group, count in stakeholder_counts.items()
-    ]
-    st.markdown('\n'.join(group_lines))
-    st.caption(f'Shares are based on the {len(df):,} entries included in the interactive dashboard. Definitions are adapted from the K–12 AI Policy Executive Briefing and District Guide.')
-
-    st.markdown('''### Important limitations
-- The corpus is not a probability sample of U.S. public opinion.
-- Multiple entries may come from the same speaker, event, or thread.
-- Check summaries and quotes against their original sources before citing them.
-- Check the quality and consistency of stakeholder, stance, and emotion labels.
-- A topic mention does not establish support for a specific policy.
-''')
