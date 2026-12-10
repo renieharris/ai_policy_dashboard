@@ -295,15 +295,26 @@ def show_policy_builder(entries):
     proposals = POLICY_PROPOSALS
     st.subheader('Build a draft AI policy')
     st.caption(
-        'These sample provisions draw on frequently mentioned issues in Overview and in each '
-        'stakeholder group’s entries. Mention counts show how often an issue came up in the full dataset.'
+        'Choose from every policy aspect in the dataset. Some aspects have sample policy language. '
+        'The other options add a starting point for drafting. Mention counts use the full dataset.'
     )
     groups = st.multiselect('Stakeholder groups to include', proposals, default=list(proposals))
+    counts = entries.groupby(['stakeholder_group', 'source_policy_aspect']).size()
     options = {
         f'{group} · {title}': (group, title, topic, wording)
         for group in groups
         for title, (topic, wording) in proposals[group].items()
     }
+    for group in groups:
+        covered = {topic for topic, _ in proposals[group].values()}
+        group_aspects = counts.xs(group).index if group in counts.index.get_level_values(0) else []
+        for topic in sorted(set(group_aspects) - covered):
+            options[f'{group} · {topic}'] = (
+                group, topic, topic,
+                f'Drafting prompt for {topic}. Specify what the district will permit or require, '
+                'who will carry out the policy, and how the district will review its effects.',
+            )
+
     def save_draft_provisions():
         remembered = st.session_state.get('draft_policy_preferences', [])
         selected = st.session_state['draft_policy_provisions']
@@ -321,7 +332,6 @@ def show_policy_builder(entries):
     if not chosen:
         return
 
-    counts = entries.groupby(['stakeholder_group', 'policy_aspect']).size()
     draft = ['### Draft K–12 AI policy provisions']
     for option in chosen:
         _, title, _, wording = options[option]
@@ -368,38 +378,6 @@ def show_research_findings():
         st.subheader(heading)
         st.image(str(figure_folder / filename), width='stretch')
         st.markdown(takeaway)
-
-
-def show_valence_by_policy_aspect(entries):
-    st.subheader('Valence by policy aspects')
-    st.caption(
-        'Each dot shows the average valence of matching entries for an aspect used in the AI policy builder. '
-        'Hover over a dot to see the number of scored entries.'
-    )
-    aspects = {aspect for provisions in POLICY_PROPOSALS.values() for aspect, _ in provisions.values()}
-    scored = entries[entries['policy_aspect'].isin(aspects)].dropna(subset=['valence'])
-    if scored.empty:
-        st.info('No matching entries have valence scores for these policy aspects.')
-        return
-
-    summary = scored.groupby('policy_aspect', as_index=False).agg(
-        mean_valence=('valence', 'mean'), scored_entries=('valence', 'size'),
-    ).sort_values('mean_valence', ascending=False)
-    chart = px.scatter(
-        summary, x='mean_valence', y='policy_aspect', height=max(300, 48 * len(summary)),
-        hover_data={'mean_valence': ':+.2f', 'scored_entries': True},
-        labels={'mean_valence': 'Average valence', 'policy_aspect': 'Policy aspect',
-                'scored_entries': 'Scored entries'},
-    )
-    chart.update_traces(marker_size=10)
-    chart.update_xaxes(range=[-1.05, 1.05])
-    chart.update_yaxes(
-        title_text=None, autorange='reversed', tickvals=summary['policy_aspect'],
-        ticktext=['<br>'.join(wrap(aspect, width=24)) for aspect in summary['policy_aspect']],
-        automargin=True,
-    )
-    chart.add_vline(x=0, line_dash='dot', line_color='#667085', layer='below')
-    show_chart(chart)
 
 
 def show_core_variable_mapping(entries, stakeholder_groups):
@@ -597,6 +575,7 @@ def load_data():
     for col in ['valence', 'arousal']:
         d[col] = pd.to_numeric(d[col], errors='coerce')
     d['macro_stance'] = group_macro_stances(d)
+    d['source_policy_aspect'] = d['policy_aspect']
     bilingual_aspect = 'Bilingual Education & Immigrant Language Scaffolding'
     d['policy_aspect'] = d['policy_aspect'].replace({
         'Indigenous Cultural Preservation & Language Sovereignty': bilingual_aspect,
@@ -720,7 +699,6 @@ with overview:
         ),
     )
     show_core_variable_mapping(f, stakeholder_groups)
-    show_valence_by_policy_aspect(f)
 
 with evidence:
     st.subheader('Searchable source evidence')
