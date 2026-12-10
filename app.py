@@ -498,6 +498,8 @@ def show_storytelling_charts(entries, total_entries):
         chart.update_yaxes(tickformat='.2f')
         show_chart(chart)
 
+
+def show_evidence_sources(entries):
     st.subheader('Where the evidence comes from')
     st.caption('Each tile shows the source’s count and percentage of matching entries.')
     platforms = (
@@ -651,6 +653,7 @@ if f.empty:
     st.stop()
 
 with overview:
+    show_evidence_sources(f)
     st.subheader('Entries by stakeholder group')
     entry_counts = (
         f['stakeholder_group'].value_counts()
