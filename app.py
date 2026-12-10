@@ -468,8 +468,8 @@ def show_core_variable_mapping(entries, stakeholder_groups):
     summary = pd.DataFrame(estimates)
     categories = list(STANCE_LEGEND_LABELS.values())
     chart = px.scatter(
-        summary, x='mean', y='category', color='stakeholder_group', symbol='stakeholder_group',
-        error_x='ci_above', error_x_minus='ci_below', height=520,
+        summary, x='category', y='mean', color='stakeholder_group', symbol='stakeholder_group',
+        error_y='ci_above', error_y_minus='ci_below', height=520,
         category_orders={'category': categories, 'stakeholder_group': stakeholder_groups},
         color_discrete_map=dict(zip(stakeholder_groups, px.colors.qualitative.Plotly)),
         hover_data={'entries': True, 'mean': ':.2f', 'ci_below': False, 'ci_above': False},
@@ -477,10 +477,14 @@ def show_core_variable_mapping(entries, stakeholder_groups):
                 'stakeholder_group': 'Stakeholder group'},
     )
     chart.update_layout(scattermode='group')
-    chart.update_traces(marker_size=9, error_x_thickness=1.2)
-    chart.update_yaxes(title_text=None, autorange='reversed')
+    chart.update_traces(marker_size=9, error_y_thickness=1.2)
+    chart.update_xaxes(
+        title_text=None, tickangle=0, tickvals=categories,
+        ticktext=['<br>'.join(wrap(category, width=17)) for category in categories],
+        automargin=True,
+    )
     if score_column == 'valence':
-        chart.add_vline(x=0, line_dash='dot', line_color='#667085', layer='below')
+        chart.add_hline(y=0, line_dash='dot', line_color='#667085', layer='below')
     show_chart(chart)
 
 
