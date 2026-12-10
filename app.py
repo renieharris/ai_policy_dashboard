@@ -1,6 +1,8 @@
 from html import escape
 from io import BytesIO
 from pathlib import Path
+from random import Random
+from statistics import quantiles
 from textwrap import wrap
 
 import pandas as pd
@@ -429,6 +431,61 @@ def show_valence_arousal_chart(entries, stakeholder_groups):
     show_chart(valence_arousal_chart)
 
 
+def show_core_variable_mapping(entries, stakeholder_groups):
+    st.subheader('Core Variable Mapping')
+    st.caption(
+        'Points show the estimated mean for each stakeholder group within each policy category. '
+        'Lines connect estimates across categories. Error bars show 95% bootstrap confidence '
+        'intervals and are omitted when only one scored entry is available. Sidebar filters apply.'
+    )
+    scored = entries.melt(
+        id_vars=['macro_stance', 'stakeholder_group'],
+        value_vars=['valence', 'arousal'], var_name='measure', value_name='score',
+    ).dropna(subset=['score'])
+    if scored.empty:
+        st.info('No matching entries have valence or arousal scores.')
+        return
+
+    rng = Random(42)
+    estimates = []
+    for (measure, stance, group), scores in scored.groupby(
+        ['measure', 'macro_stance', 'stakeholder_group']
+    )['score']:
+        values = scores.tolist()
+        count = len(values)
+        mean = scores.mean()
+        lower = upper = None
+        if count > 1:
+            bootstrap_means = [sum(rng.choices(values, k=count)) / count for _ in range(2000)]
+            percentiles = quantiles(bootstrap_means, n=40, method='inclusive')
+            lower, upper = mean - percentiles[0], percentiles[-1] - mean
+        estimates.append({
+            'measure': measure.title(), 'category': STANCE_LEGEND_LABELS[stance],
+            'stakeholder_group': group, 'mean': mean, 'entries': count,
+            'ci_below': lower, 'ci_above': upper,
+        })
+
+    summary = pd.DataFrame(estimates)
+    categories = list(STANCE_LEGEND_LABELS.values())
+    summary['category'] = pd.Categorical(summary['category'], categories, ordered=True)
+    summary = summary.sort_values('category')
+    chart = px.line(
+        summary, x='category', y='mean', facet_row='measure',
+        color='stakeholder_group', line_dash='stakeholder_group', markers=True,
+        error_y='ci_above', error_y_minus='ci_below', height=650,
+        category_orders={'category': categories, 'measure': ['Valence', 'Arousal'],
+                         'stakeholder_group': stakeholder_groups},
+        color_discrete_map=dict(zip(stakeholder_groups, px.colors.qualitative.Plotly)),
+        hover_data={'entries': True, 'mean': ':.2f', 'ci_below': False, 'ci_above': False},
+        labels={'category': 'Policy category', 'mean': 'Estimated mean', 'entries': 'Scored entries',
+                'stakeholder_group': 'Stakeholder group', 'measure': 'Measure'},
+    )
+    chart.for_each_annotation(lambda annotation: annotation.update(text=annotation.text.split('=')[-1]))
+    chart.update_yaxes(matches=None, title_text=None)
+    chart.update_xaxes(tickangle=-25)
+    show_chart(chart)
+
+
 def show_storytelling_charts(entries, total_entries):
     summary = (
         entries.assign(positive=entries['valence'].gt(0).where(entries['valence'].notna()))
@@ -661,6 +718,7 @@ with overview:
         ),
     )
     show_valence_arousal_chart(df, stakeholder_groups)
+    show_core_variable_mapping(f, stakeholder_groups)
 
 with evidence:
     st.subheader('Searchable source evidence')
