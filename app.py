@@ -659,10 +659,13 @@ with overview:
         .reset_index(name='entries')
         .sort_values('entries', ascending=False)
     )
+    entry_counts['share_of_total'] = entry_counts['entries'] / len(df)
     entry_chart = px.bar(
         entry_counts, x='entries', y='stakeholder_group', orientation='h',
         text='entries', height=320,
-        labels={'entries': 'Matching entries', 'stakeholder_group': 'Stakeholder group'},
+        hover_data={'share_of_total': ':.1%'},
+        labels={'entries': 'Matching entries', 'stakeholder_group': 'Stakeholder group',
+                'share_of_total': f'Share of all {len(df):,} entries'},
     )
     entry_chart.update_xaxes(rangemode='tozero', tickformat=',d')
     entry_chart.update_yaxes(title_text=None, autorange='reversed')
