@@ -614,6 +614,23 @@ if f.empty:
 
 with overview:
     show_policy_priorities(f)
+    st.subheader('Entries by stakeholder group')
+    entry_counts = (
+        f['stakeholder_group'].value_counts()
+        .reindex(selected_groups, fill_value=0)
+        .rename_axis('stakeholder_group')
+        .reset_index(name='entries')
+        .sort_values('entries', ascending=False)
+    )
+    entry_chart = px.bar(
+        entry_counts, x='entries', y='stakeholder_group', orientation='h',
+        text='entries', height=320,
+        labels={'entries': 'Matching entries', 'stakeholder_group': 'Stakeholder group'},
+    )
+    entry_chart.update_xaxes(rangemode='tozero', tickformat=',d')
+    entry_chart.update_yaxes(title_text=None, autorange='reversed')
+    show_chart(entry_chart)
+
     st.subheader('Policy stances by stakeholder')
     counts = f.groupby(['stakeholder_group', 'macro_stance']).size().reset_index(name='count')
     counts['share'] = counts['count'] / counts.groupby('stakeholder_group')['count'].transform('sum')
