@@ -411,6 +411,24 @@ def show_research_findings():
     )
 
 
+def show_valence_arousal_chart(entries, stakeholder_groups):
+    st.subheader('Valence and arousal by stakeholder group')
+    st.caption(
+        f'Each point represents one of the {len(entries):,} entries in the full dataset. '
+        'Valence measures how positive or negative the tone is. Arousal measures emotional intensity.'
+    )
+    valence_arousal_chart = px.scatter(
+        entries, x='valence', y='arousal', color='stakeholder_group', opacity=0.65,
+        hover_name='master_id', hover_data=['macro_stance', 'policy_aspect'],
+        category_orders={'stakeholder_group': stakeholder_groups},
+        labels={
+            'valence': 'Valence', 'arousal': 'Arousal', 'stakeholder_group': 'Stakeholder group',
+            'macro_stance': 'Macro stance', 'policy_aspect': 'Policy aspect',
+        },
+    )
+    show_chart(valence_arousal_chart)
+
+
 def show_storytelling_charts(entries, total_entries):
     summary = (
         entries.assign(positive=entries['valence'].gt(0).where(entries['valence'].notna()))
@@ -588,6 +606,8 @@ with policy:
     show_policy_builder(df)
 
 if f.empty:
+    with overview:
+        show_valence_arousal_chart(df, stakeholder_groups)
     st.warning('No entries match the current filters.')
     st.stop()
 
@@ -640,6 +660,8 @@ with overview:
             'describe the collected discussions and cannot tell you how common a view is among all U.S. teachers.'
         ),
     )
+    show_valence_arousal_chart(df, stakeholder_groups)
+
 with evidence:
     st.subheader('Searchable source evidence')
     st.caption('Some source URLs or excerpts may be synthetic or adapted. Do not present them as verified quotations without checking provenance.')
