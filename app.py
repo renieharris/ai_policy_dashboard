@@ -22,6 +22,9 @@ st.html(
     .st-key-dashboard-intro :is(h1, h3) {
         padding-block: 0;
     }
+    .st-key-dashboard-intro h1 {
+        margin-bottom: 0.5rem;
+    }
     .source-tiles {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -117,6 +120,9 @@ with st.container(key='dashboard-intro'):
         'The K–12 AI Policy Evidence Lab helps policymakers and the public understand how '
         'educators, students, families, and other stakeholders discuss AI in schools. Our goal '
         'is to inform policy decisions and public conversations about how schools use AI.\n\n'
+        'Our dataset brings together comments and media posts about AI policy in K–12 schools. '
+        'We collected entries from Reddit discussions, YouTube videos and comments, school board '
+        'meetings, and education news outlets such as EdSurge and Education Week.\n\n'
         'We used AI-assisted collection and semantic scanning to find relevant material by '
         'meaning as well as keywords. The dashboard generates its graphs from the resulting '
         'dataset by grouping entries by stakeholder, topic, stance, or source, then calculating '
@@ -366,22 +372,22 @@ def show_research_findings():
         'and school board meetings. We grouped entries into six policy styles and used Word2Vec '
         'to estimate valence (emotional tone) and arousal (emotional intensity).'
     )
-    st.caption('These figures summarize the full study. Use Overview to explore the dataset with filters.')
+    st.caption('We summarize our full study in these figures. Use Overview to explore the dataset with filters.')
 
     figures = [
         ('01-source-distribution.jpg', 'Figure 1 · Data source platform distribution',
-         'Reddit and school board hearings were the two largest sources, with 108 and 102 entries respectively.'),
+         'We collected 108 entries from Reddit and 102 from school board hearings, our two largest sources.'),
         ('02-stance-by-stakeholder.jpg', 'Figure 2 · Policy stances by stakeholder',
-         'Guardrails stood out in discussions among administrators and parents. Teachers devoted a larger share of their '
+         'We found that guardrails stood out in discussions among administrators and parents. Teachers devoted a larger share of their '
          'entries to authentic assessment than other groups did, while students had the largest share of entries on due process and AI-detector protections.'),
         ('03-net-favorability.jpg', 'Figure 3 · Net favorability by policy style',
-         'Authentic assessment and permissive integration had positive average valence. '
+         'We found positive average valence for authentic assessment and permissive integration. '
          'Due process and AI-detector disputes, along with inconsistent or missing policies, had the most negative tone.'),
         ('04-valence-and-arousal.jpg', 'Figure 4 · Stakeholder valence and arousal',
-         'Administrators and teachers had positive average valence. Parents and students had negative average '
+         'We found positive average valence among administrators and teachers. Parents and students had negative average '
          'valence and higher average arousal than those two groups.'),
         ('05-volume-and-urgency.jpg', 'Figure 5 · Discussion volume and emotional urgency',
-         'Permissive integration drew the most discussion. Due process and AI-detector disputes made up roughly '
+         'We found that permissive integration drew the most discussion. Due process and AI-detector disputes made up roughly '
          '12% of entries and had the highest average emotional intensity.'),
     ]
     figure_folder = Path(__file__).with_name('poster_figures')
@@ -392,7 +398,7 @@ def show_research_findings():
 
     st.subheader('Conclusions and district recommendations')
     st.markdown(
-        'The authors recommend pairing district-wide safeguards with guided classroom use and assessments '
+        'We recommend pairing district-wide safeguards with guided classroom use and assessments '
         'that make student reasoning visible.\n\n'
         '- **District.** Review vendor contracts, protect student work from use in model training, support '
         'equal access and staff training, and require evidence beyond an AI-detector result before discipline.\n'
@@ -402,9 +408,9 @@ def show_research_findings():
     )
     st.subheader('Limitations and next steps')
     st.markdown(
-        'The mix of sources can skew whose views are captured. Future work could survey local students, families, '
-        'and educators, with more input from K–5 educators, special education teachers, and families who speak '
-        'languages other than English. It could also study how different AI policies affect learning outcomes.'
+        'Our mix of sources can skew whose views we captured. In future work, we could survey local students, '
+        'families, and educators, with more input from K–5 educators, special education teachers, and families who '
+        'speak languages other than English. We could also study how different AI policies affect learning outcomes.'
     )
 
 
