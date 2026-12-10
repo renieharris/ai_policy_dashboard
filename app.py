@@ -433,24 +433,24 @@ def show_valence_arousal_chart(entries, stakeholder_groups):
 
 def show_core_variable_mapping(entries, stakeholder_groups):
     st.subheader('Core Variable Mapping')
+    measure = st.radio('Compare stakeholder responses by', ['Emotional tone', 'Emotional intensity'], horizontal=True)
+    score_column = {'Emotional tone': 'valence', 'Emotional intensity': 'arousal'}[measure]
+    score_label = {
+        'valence': 'Emotional tone (negative to positive)',
+        'arousal': 'Emotional intensity (calm to activated)',
+    }[score_column]
     st.caption(
-        'Points show the estimated mean for each stakeholder group within each policy category. '
-        'Lines connect estimates across categories. Error bars show 95% bootstrap confidence '
-        'intervals and are omitted when only one scored entry is available. Sidebar filters apply.'
+        'Each dot shows a stakeholder group’s average score for a policy category. Longer bars show '
+        'more uncertainty about the average (95% confidence interval). Hover over a dot for the entry count.'
     )
-    scored = entries.melt(
-        id_vars=['macro_stance', 'stakeholder_group'],
-        value_vars=['valence', 'arousal'], var_name='measure', value_name='score',
-    ).dropna(subset=['score'])
+    scored = entries.dropna(subset=[score_column])
     if scored.empty:
-        st.info('No matching entries have valence or arousal scores.')
+        st.info('No matching entries have scores for this measure.')
         return
 
     rng = Random(42)
     estimates = []
-    for (measure, stance, group), scores in scored.groupby(
-        ['measure', 'macro_stance', 'stakeholder_group']
-    )['score']:
+    for (stance, group), scores in scored.groupby(['macro_stance', 'stakeholder_group'])[score_column]:
         values = scores.tolist()
         count = len(values)
         mean = scores.mean()
@@ -460,29 +460,27 @@ def show_core_variable_mapping(entries, stakeholder_groups):
             percentiles = quantiles(bootstrap_means, n=40, method='inclusive')
             lower, upper = mean - percentiles[0], percentiles[-1] - mean
         estimates.append({
-            'measure': measure.title(), 'category': STANCE_LEGEND_LABELS[stance],
+            'category': STANCE_LEGEND_LABELS[stance],
             'stakeholder_group': group, 'mean': mean, 'entries': count,
             'ci_below': lower, 'ci_above': upper,
         })
 
     summary = pd.DataFrame(estimates)
     categories = list(STANCE_LEGEND_LABELS.values())
-    summary['category'] = pd.Categorical(summary['category'], categories, ordered=True)
-    summary = summary.sort_values('category')
-    chart = px.line(
-        summary, x='category', y='mean', facet_row='measure',
-        color='stakeholder_group', line_dash='stakeholder_group', markers=True,
-        error_y='ci_above', error_y_minus='ci_below', height=650,
-        category_orders={'category': categories, 'measure': ['Valence', 'Arousal'],
-                         'stakeholder_group': stakeholder_groups},
+    chart = px.scatter(
+        summary, x='mean', y='category', color='stakeholder_group', symbol='stakeholder_group',
+        error_x='ci_above', error_x_minus='ci_below', height=520,
+        category_orders={'category': categories, 'stakeholder_group': stakeholder_groups},
         color_discrete_map=dict(zip(stakeholder_groups, px.colors.qualitative.Plotly)),
         hover_data={'entries': True, 'mean': ':.2f', 'ci_below': False, 'ci_above': False},
-        labels={'category': 'Policy category', 'mean': 'Estimated mean', 'entries': 'Scored entries',
-                'stakeholder_group': 'Stakeholder group', 'measure': 'Measure'},
+        labels={'category': 'Policy category', 'mean': score_label, 'entries': 'Scored entries',
+                'stakeholder_group': 'Stakeholder group'},
     )
-    chart.for_each_annotation(lambda annotation: annotation.update(text=annotation.text.split('=')[-1]))
-    chart.update_yaxes(matches=None, title_text=None)
-    chart.update_xaxes(tickangle=-25)
+    chart.update_layout(scattermode='group')
+    chart.update_traces(marker_size=9, error_x_thickness=1.2)
+    chart.update_yaxes(title_text=None, autorange='reversed')
+    if score_column == 'valence':
+        chart.add_vline(x=0, line_dash='dot', line_color='#667085', layer='below')
     show_chart(chart)
 
 
