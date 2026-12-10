@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from matplotlib.figure import Figure
-from matplotlib.ticker import MaxNLocator, PercentFormatter
+from matplotlib.ticker import PercentFormatter
 
 st.set_page_config(page_title='K–12 AI Policy Evidence Lab', layout='wide', initial_sidebar_state='auto')
 st.html(
@@ -65,9 +65,6 @@ st.html(
         [data-testid="stPlotlyChart"] .draglayer {
             touch-action: pan-y;
         }
-    }
-    .st-key-pdf-only-charts [data-testid="stElementToolbar"] {
-        display: none;
     }
     @media (max-width: 768px) {
         [data-testid="stMainBlockContainer"] {
@@ -414,7 +411,7 @@ def show_research_findings():
     )
 
 
-def show_storytelling_charts(entries):
+def show_storytelling_charts(entries, total_entries):
     summary = (
         entries.assign(positive=entries['valence'].gt(0).where(entries['valence'].notna()))
         .groupby('macro_stance', dropna=False)
@@ -457,15 +454,19 @@ def show_storytelling_charts(entries):
         st.caption(
             'The x-axis shows the percentage of matching entries in each macro stance. Bubbles farther right '
             'represent more common stances. Larger bubbles represent more matching entries. '
-            'Higher bubbles show greater average emotional intensity.'
+            'Higher bubbles show greater average emotional intensity. '
+            f'Hover over a bubble to see its matching entry count out of all {total_entries:,} entries.'
+        )
+        intensity_data = summary.dropna(subset=['mean_arousal']).assign(
+            entry_count=summary['entries'].map(lambda count: f'{count:,} / {total_entries:,}')
         )
         chart = px.scatter(
-            summary.dropna(subset=['mean_arousal']), x='share', y='mean_arousal', size='entries',
+            intensity_data, x='share', y='mean_arousal', size='entries',
             color='stance', color_discrete_map=STANCE_CHART_COLORS, size_max=44, height=460,
             hover_name='macro_stance',
             hover_data={'stance': False, 'share': ':.1%', 'mean_arousal': ':.2f',
-                        'mean_valence': ':+.2f', 'entries': True},
-            labels=labels,
+                        'mean_valence': ':+.2f', 'entries': False, 'entry_count': True},
+            labels={**labels, 'entry_count': 'Entries'},
         )
         chart.update_xaxes(tickformat='.0%', nticks=5)
         chart.update_yaxes(tickformat='.2f')
@@ -516,28 +517,6 @@ def stance_chart_pdf(shares, colors):
     axes.legend(loc='upper center', bbox_to_anchor=(0.5, -0.14), ncols=2, frameon=False)
     return figure_pdf(figure)
 
-
-@st.cache_data
-def topic_chart_pdf(topics, color):
-    figure = Figure(figsize=(11.7, max(4, len(topics) * 0.45 + 1)), layout='constrained')
-    axes = figure.subplots()
-    labels = ['\n'.join(wrap(aspect, width=48)) for aspect in topics['aspect']]
-    axes.barh(labels, topics['count'], color=color)
-    axes.invert_yaxis()
-    axes.set(xlabel='Entries', title='Policy aspects mentioned')
-    axes.xaxis.set_major_locator(MaxNLocator(integer=True))
-    return figure_pdf(figure)
-
-
-@st.cache_data
-def tone_chart_pdf(entries, colors):
-    figure = Figure(figsize=(9, 6), layout='constrained')
-    axes = figure.subplots()
-    for group, points in entries.groupby('stakeholder_group', sort=False):
-        axes.scatter(points['valence'], points['arousal'], color=colors[group], alpha=.65, label=group)
-    axes.set(xlabel='Valence', ylabel='Arousal', title='Emotional tone')
-    axes.legend(loc='upper center', bbox_to_anchor=(0.5, -0.12), ncols=2, frameon=False)
-    return figure_pdf(figure)
 
 def group_macro_stances(entries):
     original = entries['macro_stance']
@@ -651,35 +630,7 @@ with overview:
     )
     with st.container(key='stances-chart'):
         show_chart(fig)
-    show_storytelling_charts(f)
-    with st.container(key='pdf-only-charts'):
-        topics, tone = st.columns(2)
-        with topics:
-            st.subheader('Policy aspects mentioned')
-            topic_counts = f['policy_aspect'].value_counts().head(15).reset_index()
-            topic_counts.columns = ['aspect', 'count']
-            topic_counts['chart_aspect'] = topic_counts['aspect'].map(lambda label: '<br>'.join(wrap(label, width=20)))
-            topic_color = px.colors.qualitative.Plotly[0]
-            fig = px.bar(
-                topic_counts, x='count', y='chart_aspect', orientation='h',
-                height=max(240, len(topic_counts) * 54 + 56),
-                color_discrete_sequence=[topic_color],
-                hover_data={'chart_aspect': False, 'aspect': True},
-                labels={'aspect': 'Policy aspect', 'count': 'Entries'},
-            )
-            fig.update_yaxes(title_text=None, categoryorder='total ascending')
-            download_chart_pdf(topic_chart_pdf(topic_counts, topic_color), 'policy-aspects.pdf')
-            show_chart(fig)
-        with tone:
-            st.subheader('Emotional tone')
-            st.caption('Valence shows how positive or negative the tone is. Arousal shows how intense it is.')
-            group_colors = dict(zip(sorted(df['stakeholder_group'].dropna().unique()), px.colors.qualitative.Plotly))
-            fig = px.scatter(
-                f, x='valence', y='arousal', color='stakeholder_group', color_discrete_map=group_colors,
-                hover_data=['master_id', 'policy_aspect', 'macro_stance'], opacity=.65, height=420,
-            )
-            download_chart_pdf(tone_chart_pdf(f[['stakeholder_group', 'valence', 'arousal']], group_colors), 'emotional-tone.pdf')
-            show_chart(fig)
+    show_storytelling_charts(f, len(df))
     st.caption(
         'Percentages describe entries in the filtered corpus, not percentages of U.S. teachers, students, or parents.',
         help=(
